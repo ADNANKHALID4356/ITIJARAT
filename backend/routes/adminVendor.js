@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const authAdmin = require('../middleware/authAdmin');
+const { uploadVendorLogo: uploadVendorLogoMiddleware, handleUploadError } = require('../middleware/uploadMiddleware');
 
 const {
   getVendorApplications,
@@ -13,7 +14,9 @@ const {
   unsuspendVendor,
   updateVendorCommission,
   getVendorStats,
-  loginAsVendor
+  loginAsVendor,
+  uploadAdminVendorLogo,
+  resetAdminVendorLogo
 } = require('../controllers/adminVendorController');
 
 // Apply admin authentication middleware to all routes
@@ -33,5 +36,14 @@ router.post('/vendors/:id/suspend', suspendVendor);
 router.post('/vendors/:id/unsuspend', unsuspendVendor);
 router.put('/vendors/:id/commission', updateVendorCommission);
 router.post('/vendors/:id/login-as', loginAsVendor); // Admin impersonation
+router.post('/vendors/:id/logo', (req, res, next) => {
+  uploadVendorLogoMiddleware(req, res, (err) => {
+    if (err) {
+      return handleUploadError(err, req, res, next);
+    }
+    uploadAdminVendorLogo(req, res);
+  });
+});
+router.delete('/vendors/:id/logo', resetAdminVendorLogo);
 
 module.exports = router;

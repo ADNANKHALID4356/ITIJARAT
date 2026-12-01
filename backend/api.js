@@ -47,7 +47,8 @@ const UPLOAD_DIRS = {
     wholesaleSuppliers: 'wholesale-suppliers',
     qrCodes: 'qr-codes',
     paymentReceipts: 'payment-receipts',
-    bannerSlides: 'banner-slides'
+    bannerSlides: 'banner-slides',
+    siteBranding: 'site-branding'
 };
 
 // Base upload path configuration
@@ -139,7 +140,7 @@ fixProductImages();
 const constants = require('./config/constants');
 
 // CORS headers for all upload routes - BEFORE static middleware
-app.use(['/uploads', '/uploads/products', '/uploads/used-products', '/uploads/vendor-logos', '/uploads/homepage-categories', '/uploads/homepage-cards', '/uploads/properties', '/uploads/qr-codes', '/uploads/payment-receipts', '/uploads/banner-slides'], (req, res, next) => {
+app.use(['/uploads', '/uploads/products', '/uploads/used-products', '/uploads/vendor-logos', '/uploads/homepage-categories', '/uploads/homepage-cards', '/uploads/properties', '/uploads/qr-codes', '/uploads/payment-receipts', '/uploads/banner-slides', '/uploads/site-branding'], (req, res, next) => {
   res.header('Access-Control-Allow-Origin', '*');
   res.header('Access-Control-Allow-Methods', 'GET, OPTIONS');
   res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept');
@@ -241,6 +242,7 @@ const contactPublicRouter = require('./routes/contact');
 const contactAdminRouter = require('./routes/contact').adminRouter;
 const wholesaleRoutes = require('./routes/wholesale');
 const paymentAccountRoutes = require('./routes/paymentAccountRoutes');
+const siteSettingsRoutes = require('./routes/siteSettingsRoutes');
 
 // ...existing code...
 
@@ -680,6 +682,8 @@ app.use('/api/email', ensureConnection, emailRoutes);
 app.use('/api/email-verification', ensureConnection, emailVerificationRoutes);
 app.use('/api/newsletter', ensureConnection, newsletterRoutes);
 app.use('/api/admin/management', ensureConnection, adminManagementRoutes);
+app.use('/api/admin/settings', ensureConnection, siteSettingsRoutes);
+app.use('/api/settings', ensureConnection, siteSettingsRoutes);
 app.use('/api/admin', ensureConnection, adminAuthRoutes);
 // CRITICAL: Add ALL missing admin routes that were causing 404 errors
 app.use('/api/admin/categories', ensureConnection, adminCategoryRoutes);

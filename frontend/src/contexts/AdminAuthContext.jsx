@@ -134,7 +134,18 @@ export const AdminAuthProvider = ({ children }) => {
     suspendVendor: (id, data) => adminAxios.post(`/admin/vendor-management/vendors/${id}/suspend`, data),
     unsuspendVendor: (id) => adminAxios.post(`/admin/vendor-management/vendors/${id}/unsuspend`),
     updateVendorCommission: (id, data) => adminAxios.put(`/admin/vendor-management/vendors/${id}/commission`, data),
+    uploadVendorLogo: (id, formData) => adminAxios.post(`/admin/vendor-management/vendors/${id}/logo`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    }),
+    resetVendorLogo: (id) => adminAxios.delete(`/admin/vendor-management/vendors/${id}/logo`),
     getVendorStats: () => adminAxios.get('/admin/vendor-management/vendors/stats'),
+
+    // Site Branding & Settings
+    getSiteSettings: () => adminAxios.get('/settings/public'),
+    uploadSiteLogo: (type, formData) => adminAxios.post(`/admin/settings/logo?type=${encodeURIComponent(type)}`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    }),
+    resetSiteLogo: (type) => adminAxios.delete(`/admin/settings/logo/${encodeURIComponent(type)}`),
     
     // Orders Management
     getAdminOrders: (params = {}) => adminAxios.get('/admin/orders/my-orders', { params }),

@@ -8,8 +8,8 @@
  * - Instant page loads for repeat visitors
  */
 
-const CACHE_NAME = 'it-v1';
-const API_CACHE = 'it-api-v1';
+const CACHE_NAME = 'it-v2';
+const API_CACHE = 'it-api-v2';
 
 // Assets to cache immediately on install
 const PRECACHE_ASSETS = [
@@ -69,7 +69,19 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Strategy 1: API requests - Stale While Revalidate
+  // Skip authenticated, admin, vendor, and dynamic settings API requests
+  if (
+    url.pathname.startsWith('/api/vendors/') ||
+    url.pathname.startsWith('/api/admin/') ||
+    url.pathname.startsWith('/api/settings/') ||
+    url.pathname.startsWith('/api/auth/') ||
+    url.pathname.startsWith('/api/cart/') ||
+    url.pathname.startsWith('/api/orders/')
+  ) {
+    return;
+  }
+
+  // Strategy 1: Public API requests - Stale While Revalidate
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(
       caches.open(API_CACHE).then((cache) => {
@@ -100,11 +112,26 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Strategy 2: Static assets (JS, CSS, images) - Cache First
+  // Strategy 2: Uploaded media (/uploads/) - Network First so updated logos/images display immediately
+  if (url.pathname.startsWith('/uploads/')) {
+    event.respondWith(
+      fetch(request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.ok) {
+            const responseClone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(request))
+    );
+    return;
+  }
+
+  // Strategy 3: Static assets (JS, CSS, static public images) - Cache First
   if (
     url.pathname.match(/\.(js|css|png|jpg|jpeg|svg|webp|avif|woff2|woff|ttf)$/) ||
-    url.pathname.startsWith('/assets/') ||
-    url.pathname.startsWith('/uploads/')
+    url.pathname.startsWith('/assets/')
   ) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) => {

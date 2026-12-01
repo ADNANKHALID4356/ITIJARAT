@@ -48,6 +48,7 @@ import FeedbackManagement from './FeedbackManagement';
 import NewsletterManagement from './NewsletterManagement';
 import HomepageManagement from './homepage';
 import PaymentAccountManagement from './PaymentAccountManagement';
+import SiteSettingsPage from './SiteSettingsPage';
 
 const AdminPage = () => {
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -128,12 +129,7 @@ const AdminPage = () => {
         <Route path="feedback" element={<FeedbackManagement />} />
         <Route path="newsletter" element={<NewsletterManagement />} />
         <Route path="homepage" element={<HomepageManagement />} />
-        <Route path="settings" element={
-          <div className="text-center py-12">
-            <Settings className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-            <p className="text-gray-500">Settings panel coming soon...</p>
-          </div>
-        } />
+        <Route path="settings" element={<SiteSettingsPage />} />
       </Routes>
     );
   };

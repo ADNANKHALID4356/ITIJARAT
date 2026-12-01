@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useAdminAuth } from '../../contexts/AdminAuthContext';
+import { getImageUrl } from '../../services/vendorService';
 import { 
   ArrowLeft, 
   Mail, 
@@ -16,7 +17,9 @@ import {
   AlertCircle,
   Edit,
   Eye,
-  Settings
+  Settings,
+  Upload,
+  RotateCcw
 } from 'lucide-react';
 
 const VendorDetailPage = () => {
@@ -26,6 +29,7 @@ const VendorDetailPage = () => {
   const [vendor, setVendor] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [logoUploading, setLogoUploading] = useState(false);
 
   useEffect(() => {
     fetchVendorDetails();
@@ -82,6 +86,49 @@ const VendorDetailPage = () => {
     } catch (error) {
       console.error('Error suspending vendor:', error);
       alert('Error suspending vendor');
+    }
+  };
+
+  const handleVendorLogoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      alert('Logo file size must be 5MB or less.');
+      return;
+    }
+
+    setLogoUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('logo', file);
+      const response = await adminAPI.uploadVendorLogo(id, formData);
+      if (response.data?.success) {
+        setVendor((prev) => ({ ...prev, logo: response.data.logo }));
+      } else {
+        alert(response.data?.message || 'Failed to upload vendor logo');
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error uploading vendor logo');
+    } finally {
+      setLogoUploading(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleResetVendorLogo = async () => {
+    if (!window.confirm('Reset this vendor logo back to default?')) return;
+    setLogoUploading(true);
+    try {
+      const response = await adminAPI.resetVendorLogo(id);
+      if (response.data?.success) {
+        setVendor((prev) => ({ ...prev, logo: '' }));
+      } else {
+        alert(response.data?.message || 'Failed to reset vendor logo');
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error resetting vendor logo');
+    } finally {
+      setLogoUploading(false);
     }
   };
 
@@ -239,6 +286,61 @@ const VendorDetailPage = () => {
 
       {/* Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Vendor Logo Management Card */}
+        <div className="bg-white rounded-lg shadow p-6 mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-center space-x-4">
+            <div className="w-16 h-16 rounded-lg overflow-hidden border border-gray-200 bg-white shadow-sm flex-shrink-0 flex items-center justify-center">
+              {vendor.logo ? (
+                <img
+                  src={getImageUrl(vendor.logo)}
+                  alt={`${vendor.businessName} Logo`}
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    e.target.src = '/assets/no-image.png';
+                  }}
+                />
+              ) : (
+                <div className="w-full h-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
+                  <span className="text-white font-bold text-xl">
+                    {vendor.businessName?.charAt(0)?.toUpperCase() || 'V'}
+                  </span>
+                </div>
+              )}
+            </div>
+            <div>
+              <h3 className="text-base font-semibold text-gray-900">Vendor Business Logo</h3>
+              <p className="text-sm text-gray-500">
+                {vendor.logo ? 'Custom logo active (PNG, JPG, WEBP, GIF up to 5MB)' : 'Using default monogram'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <label className={`inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700 transition-colors cursor-pointer ${logoUploading ? 'opacity-50 pointer-events-none' : ''}`}>
+              <Upload className="w-4 h-4 mr-2" />
+              {logoUploading ? 'Uploading...' : vendor.logo ? 'Replace Logo' : 'Upload Logo'}
+              <input
+                type="file"
+                accept="image/jpeg,image/jpg,image/png,image/gif,image/webp"
+                onChange={handleVendorLogoUpload}
+                disabled={logoUploading}
+                className="hidden"
+              />
+            </label>
+            {vendor.logo && (
+              <button
+                type="button"
+                onClick={handleResetVendorLogo}
+                disabled={logoUploading}
+                className="inline-flex items-center px-3 py-2 text-sm font-medium rounded-lg text-gray-700 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 transition-colors"
+              >
+                <RotateCcw className="w-4 h-4 mr-1.5" />
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* Vendor Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
           <div className="bg-white rounded-lg shadow p-6">

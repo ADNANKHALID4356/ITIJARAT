@@ -11,11 +11,22 @@ const IMAGE_PATHS = {
   'qr-codes': 'qr-codes',
   'payment-receipts': 'payment-receipts',
   'banner-slides': 'banner-slides',
-  banner: 'banner-slides'
+  banner: 'banner-slides',
+  'site-branding': 'site-branding',
+  siteBranding: 'site-branding'
 };
 
 // Get base URL for the application (for API calls)
 const getBaseUrl = () => {
+  // When running a production build locally (e.g., localhost:3001), use local origin
+  if (
+    typeof window !== 'undefined' &&
+    !import.meta.env.DEV &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+  ) {
+    return window.location.origin;
+  }
+
   const url = import.meta.env.VITE_API_BASE_URL || 
               import.meta.env.VITE_API_URL || 
               (import.meta.env.DEV ? 'http://localhost:3001' : window.location.origin);
