@@ -2,8 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { getApiUrl } from '../config';
+import { useSiteSettings } from '../contexts/SiteSettingsContext';
 
 const Footer = () => {
+  const { footerLogoSrc, hasCustomFooterLogo } = useSiteSettings();
   const [email, setEmail] = useState('');
   const [isSubscribing, setIsSubscribing] = useState(false);
   const [message, setMessage] = useState('');
@@ -158,12 +160,18 @@ const Footer = () => {
           <div className="lg:col-span-1">
             <div className="flex items-center space-x-2 mb-4">
               <img
-                src="/IT Images/ITLOGO2.png"
+                src={footerLogoSrc}
                 alt="International Tijarat"
-                className="w-32 h-auto object-contain brightness-0 invert"
+                className={`w-32 h-auto object-contain ${hasCustomFooterLogo ? '' : 'brightness-0 invert'}`}
                 onError={(e) => {
-                  console.error('Footer logo failed to load:', e.target.src);
-                  e.target.style.display = 'none';
+                  if (!e.target.dataset.fallbackApplied) {
+                    e.target.dataset.fallbackApplied = 'true';
+                    e.target.src = '/IT Images/ITLOGO2.png';
+                    e.target.className = 'w-32 h-auto object-contain brightness-0 invert';
+                  } else {
+                    console.error('Footer logo failed to load:', e.target.src);
+                    e.target.style.display = 'none';
+                  }
                 }}
               />
             </div>

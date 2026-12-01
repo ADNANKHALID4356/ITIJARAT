@@ -12,15 +12,22 @@ const createUploadDirs = () => {
     'uploads/products',
     'uploads/banner',
     'uploads/banner-slides',
-    'uploads/wholesale-suppliers'
+    'uploads/wholesale-suppliers',
+    'uploads/site-branding'
   ];
 
   dirs.forEach(dir => {
-    const dirPath = path.join(__dirname, '..', dir);
-    // Only create directories in development, not in production (Vercel)
-    if (process.env.NODE_ENV !== 'production' && !fs.existsSync(dirPath)) {
-      fs.mkdirSync(dirPath, { recursive: true });
-      console.log(`Created directory: ${dirPath}`);
+    try {
+      const dirPath = path.join(__dirname, '..', dir);
+      if (!fs.existsSync(dirPath)) {
+        fs.mkdirSync(dirPath, { recursive: true });
+        console.log(`Created directory: ${dirPath}`);
+      }
+    } catch (err) {
+      // Ignore read-only filesystem errors in serverless environments
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn(`Could not create directory ${dir}:`, err.message);
+      }
     }
   });
 };
@@ -32,17 +39,59 @@ createUploadDirs();
 const vendorLogoStorage = multer.diskStorage({
   destination: (req, file, cb) => {
     const uploadPath = path.join(__dirname, '../uploads/vendor-logos');
+    try {
+      if (!fs.existsSync(uploadPath)) {
+        fs.mkdirSync(uploadPath, { recursive: true });
+      }
+    } catch (_) {}
     cb(null, uploadPath);
   },
   filename: (req, file, cb) => {
     // Generate unique filename with vendor ID and timestamp
-    const vendorId = req.vendor?.id || 'temp';
+    const vendorId = req.params?.id || req.vendor?.id || 'temp';
     const timestamp = Date.now();
-    const ext = path.extname(file.originalname);
+    const ext = path.extname(file.originalname).toLowerCase();
     const filename = `vendor-${vendorId}-${timestamp}${ext}`;
     cb(null, filename);
   }
 });
+
+// Storage configuration for site branding (headerLogo, footerLogo, favicon)
+const siteBrandingStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const uploadPath = path.join(__dirname, '../uploads/site-branding');
+    try {
+      if (!fs.existsSync(uploadPath)) {
+        fs.mkdirSync(uploadPath, { recursive: true });
+      }
+    } catch (_) {}
+    cb(null, uploadPath);
+  },
+  filename: (req, file, cb) => {
+    const type = (req.body?.type || req.query?.type || 'logo').replace(/[^a-zA-Z0-9_-]/g, '');
+    const timestamp = Date.now();
+    const ext = path.extname(file.originalname).toLowerCase() || '.png';
+    cb(null, `site-${type}-${timestamp}${ext}`);
+  }
+});
+
+const brandingFileFilter = (req, file, cb) => {
+  const allowedMimes = [
+    'image/jpeg',
+    'image/jpg',
+    'image/png',
+    'image/gif',
+    'image/webp',
+    'image/svg+xml',
+    'image/x-icon',
+    'image/vnd.microsoft.icon'
+  ];
+  if (allowedMimes.includes(file.mimetype)) {
+    cb(null, true);
+  } else {
+    cb(new Error('Only JPEG, PNG, GIF, WEBP, SVG, and ICO files are allowed!'), false);
+  }
+};
 
 // File filter for images
 const imageFileFilter = (req, file, cb) => {
@@ -397,8 +446,19 @@ const uploadWholesaleSupplierAllImages = multer({
   { name: 'productImages', maxCount: 10 }
 ]);
 
+// Site branding upload middleware
+const uploadSiteBranding = multer({
+  storage: siteBrandingStorage,
+  fileFilter: brandingFileFilter,
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5MB limit
+    files: 1
+  }
+}).single('logo');
+
 module.exports = {
   uploadVendorLogo,
+  uploadSiteBranding,
   uploadProductImages,
   uploadSingleProductImage,
   uploadMultipleProductImages,

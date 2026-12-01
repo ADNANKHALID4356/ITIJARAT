@@ -54,8 +54,8 @@ const VendorProfilePageOptimized = () => {
         console.log('🔄 Initializing vendor profile...');
         // First try to get the complete profile
         const profileResponse = await vendorAPI.getProfile();
-        const vendorData = profileResponse?.data?.success && profileResponse?.data?.vendor 
-          ? profileResponse.data.vendor 
+        const vendorData = profileResponse?.success && profileResponse?.vendor 
+          ? profileResponse.vendor 
           : vendor;
 
         console.log('📋 Received vendor data:', vendorData);
@@ -113,7 +113,7 @@ const VendorProfilePageOptimized = () => {
         }
 
         // Update vendor context with complete data
-        if (profileResponse?.data?.success) {
+        if (profileResponse?.success && profileResponse?.vendor) {
           updateVendor(vendorData);
         }
 
@@ -678,7 +678,7 @@ const VendorProfilePageOptimized = () => {
                                 className="w-full h-full object-cover"
                                 onError={(e) => {
                                   console.log('🖼️ Logo preview failed to load, using placeholder');
-                                  e.target.src = '/assets/default-vendor-logo.png';
+                                  e.target.src = '/assets/no-image.png';
                                 }}
                               />
                             ) : (

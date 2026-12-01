@@ -853,7 +853,10 @@ const uploadVendorLogo = async (req, res) => {
       size: req.file.size
     });
 
-    const vendor = await Vendor.findById(vendorId).select('-password');
+    let vendor = await Vendor.findById(vendorId).select('-password');
+    if (!vendor) {
+      vendor = await User.findOne({ _id: vendorId, role: 'vendor' }).select('-password');
+    }
     
     if (!vendor) {
       // Clean up uploaded file if vendor not found

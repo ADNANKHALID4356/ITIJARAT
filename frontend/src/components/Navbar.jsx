@@ -4,6 +4,7 @@ import ProductService from "../services/productService";
 import { useCart } from "../contexts/CartContext";
 import { useAuth } from "../contexts/AuthContext";
 import { useVendorAuth } from "../contexts/VendorAuthContext";
+import { useSiteSettings } from "../contexts/SiteSettingsContext";
 import { getApiUrl } from "../config";
 
 // Icons - Preserved exactly
@@ -49,6 +50,7 @@ const Navbar = () => {
   const { cartStats } = useCart();
   const { isAuthenticated, user, logout } = useAuth();
   const { isAuthenticated: isVendorAuthenticated, vendor, logout: vendorLogout } = useVendorAuth();
+  const { headerLogoSrc } = useSiteSettings();
 
   useEffect(() => {
     const loadCategories = async () => {
@@ -117,10 +119,17 @@ const Navbar = () => {
           {/* Logo on Left */}
           <Link to="/" className="flex items-center space-x-2 group flex-shrink-0 transition-transform hover:scale-105" aria-label="International Tijarat Home">
             <img
-              src="/IT Images/ITLOGO2.png"
+              src={headerLogoSrc}
               alt="International Tijarat"
               className="h-9 sm:h-10 w-auto object-contain drop-shadow-xs"
-              onError={(e) => { e.target.style.display = 'none'; }}
+              onError={(e) => {
+                if (!e.target.dataset.fallbackApplied) {
+                  e.target.dataset.fallbackApplied = 'true';
+                  e.target.src = '/IT Images/ITLOGO2.png';
+                } else {
+                  e.target.style.display = 'none';
+                }
+              }}
             />
           </Link>
 

@@ -12,12 +12,11 @@ console.log('🔧 Initializing vendor service with config:', {
 // Helper to construct full URL for images
 export const getImageUrl = (path) => {
   if (!path) {
-    console.warn('⚠️ [getImageUrl] No path provided');
     return '';
   }
   
-  // If it's already a full URL, return it
-  if (path.startsWith('http')) return path;
+  // Handle data URLs or full URLs
+  if (path.startsWith('data:') || path.startsWith('http')) return path;
   
   // Clean up any malformed paths first
   let cleanPath = path.replace(/undefined/g, '').replace(/\/+/g, '/');
@@ -42,9 +41,13 @@ export const getImageUrl = (path) => {
     cleanPath = `/${cleanPath}`;
   }
   
-  // Construct full URL
-  const baseUrl = config.UPLOADS_URL || config.API_BASE_URL;
-  return `${baseUrl}${cleanPath}`;
+  // In development, prefix with backend URL; in production, use relative path on same origin
+  if (import.meta.env.DEV) {
+    const baseUrl = config.UPLOADS_URL || config.API_BASE_URL;
+    return `${baseUrl}${cleanPath}`;
+  }
+
+  return cleanPath;
 };
 
 const vendorAxios = axios.create({

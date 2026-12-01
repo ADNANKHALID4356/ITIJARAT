@@ -1,3 +1,5 @@
+const path = require('path');
+const fs = require('fs');
 const Vendor = require('../models/Vendor');
 const VendorApplication = require('../models/VendorApplication');
 const Product = require('../models/Product');
@@ -778,6 +780,117 @@ const loginAsVendor = async (req, res) => {
   }
 };
 
+// @desc    Admin upload/replace vendor logo
+// @route   POST /api/admin/vendor-management/vendors/:id/logo
+// @access  Private (Admin)
+const uploadAdminVendorLogo = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: 'No logo file provided'
+      });
+    }
+
+    let vendor = await Vendor.findById(id).select('-password');
+    if (!vendor) {
+      vendor = await User.findOne({ _id: id, role: 'vendor' }).select('-password');
+    }
+
+    if (!vendor) {
+      if (req.file && fs.existsSync(req.file.path)) {
+        fs.unlinkSync(req.file.path);
+      }
+      return res.status(404).json({
+        success: false,
+        message: 'Vendor not found'
+      });
+    }
+
+    if (vendor.logo && vendor.logo.startsWith('/uploads/')) {
+      try {
+        const oldPath = vendor.logo.replace(/^\/uploads\//, '');
+        const oldLogoPath = path.join(__dirname, '../uploads', oldPath);
+        if (fs.existsSync(oldLogoPath)) {
+          fs.unlinkSync(oldLogoPath);
+        }
+      } catch (err) {
+        console.warn('⚠️ [ADMIN VENDOR] Could not delete old logo:', err.message);
+      }
+    }
+
+    const relativePath = `/uploads/vendor-logos/${req.file.filename}`;
+    vendor.logo = relativePath;
+    await vendor.save();
+
+    return res.json({
+      success: true,
+      message: 'Vendor logo updated successfully',
+      logo: relativePath,
+      data: vendor
+    });
+  } catch (error) {
+    console.error('❌ [ADMIN VENDOR] Error uploading vendor logo:', error);
+    if (req.file && fs.existsSync(req.file.path)) {
+      fs.unlinkSync(req.file.path);
+    }
+    return res.status(500).json({
+      success: false,
+      message: 'Error uploading vendor logo',
+      error: error.message
+    });
+  }
+};
+
+// @desc    Admin reset/remove vendor logo
+// @route   DELETE /api/admin/vendor-management/vendors/:id/logo
+// @access  Private (Admin)
+const resetAdminVendorLogo = async (req, res) => {
+  try {
+    const { id } = req.params;
+    let vendor = await Vendor.findById(id).select('-password');
+    if (!vendor) {
+      vendor = await User.findOne({ _id: id, role: 'vendor' }).select('-password');
+    }
+
+    if (!vendor) {
+      return res.status(404).json({
+        success: false,
+        message: 'Vendor not found'
+      });
+    }
+
+    if (vendor.logo && vendor.logo.startsWith('/uploads/')) {
+      try {
+        const oldPath = vendor.logo.replace(/^\/uploads\//, '');
+        const oldLogoPath = path.join(__dirname, '../uploads', oldPath);
+        if (fs.existsSync(oldLogoPath)) {
+          fs.unlinkSync(oldLogoPath);
+        }
+      } catch (err) {
+        console.warn('⚠️ [ADMIN VENDOR] Could not delete old logo:', err.message);
+      }
+    }
+
+    vendor.logo = '';
+    await vendor.save();
+
+    return res.json({
+      success: true,
+      message: 'Vendor logo reset to default',
+      data: vendor
+    });
+  } catch (error) {
+    console.error('❌ [ADMIN VENDOR] Error resetting vendor logo:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Error resetting vendor logo',
+      error: error.message
+    });
+  }
+};
+
 module.exports = {
   getVendorApplications,
   getVendorApplication,
@@ -789,5 +902,7 @@ module.exports = {
   unsuspendVendor,
   updateVendorCommission,
   getVendorStats,
-  loginAsVendor
+  loginAsVendor,
+  uploadAdminVendorLogo,
+  resetAdminVendorLogo
 };

@@ -363,7 +363,7 @@ const VendorManagement = () => {
                                   alt={`${vendor.businessName} Logo`}
                                   onError={(e) => {
                                     console.log('🖼️ Vendor management logo load error, using fallback');
-                                    e.target.src = '/assets/default-vendor-logo.png';
+                                    e.target.src = '/assets/no-image.png';
                                   }}
                                   className="w-full h-full object-cover"
                                 />

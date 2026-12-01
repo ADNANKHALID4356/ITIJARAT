@@ -24,6 +24,7 @@ import { CartProvider } from './contexts/CartContext';
 import { AdminProvider } from './contexts/AdminContext';
 import { AdminAuthProvider } from './contexts/AdminAuthContext';
 import { VendorAuthProvider } from './contexts/VendorAuthContext';
+import { SiteSettingsProvider } from './contexts/SiteSettingsContext';
 import NotificationProvider from './contexts/NotificationContext';
 import useAnalytics from './hooks/useAnalytics';
 import Navbar from './components/Navbar';
@@ -476,6 +477,7 @@ function App() {
   return (
     <HelmetProvider context={helmetContext}>
       <QueryClientProvider client={queryClient}>
+        <SiteSettingsProvider>
           <AuthProvider>
             <AdminProvider>
               <AdminAuthProvider>
@@ -491,6 +493,7 @@ function App() {
               </AdminAuthProvider>
             </AdminProvider>
           </AuthProvider>
+        </SiteSettingsProvider>
       </QueryClientProvider>
     </HelmetProvider>
   );

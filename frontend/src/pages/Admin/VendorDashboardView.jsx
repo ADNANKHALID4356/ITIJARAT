@@ -108,7 +108,7 @@ const VendorDashboardView = () => {
                     alt={`${vendor.businessName} Logo`}
                     onError={(e) => {
                       console.log('🖼️ Admin dashboard logo load error, using fallback');
-                      e.target.src = '/assets/default-vendor-logo.png';
+                      e.target.src = '/assets/no-image.png';
                     }}
                     className="w-full h-full object-cover"
                   />
