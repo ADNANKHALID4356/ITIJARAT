@@ -2,6 +2,7 @@ import React from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
+import { reportClientError } from '../utils/errorReporting';
 
 class ErrorBoundary extends React.Component {
     constructor(props) {
@@ -15,6 +16,7 @@ class ErrorBoundary extends React.Component {
 
     componentDidCatch(error, errorInfo) {
         console.error('Error caught by boundary:', error, errorInfo);
+        reportClientError(error, { source: 'render', componentStack: errorInfo?.componentStack });
     }
 
     handleReset = () => {

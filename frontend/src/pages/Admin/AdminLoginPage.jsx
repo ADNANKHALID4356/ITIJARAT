@@ -36,8 +36,12 @@ const AdminLoginPage = () => {
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  // Second step: the server emailed a 6-digit code
+  const [challenge, setChallenge] = useState(null);
+  const [code, setCode] = useState('');
+  const [notice, setNotice] = useState('');
 
-  const { adminLogin, isAdminAuthenticated, loading: authLoading } = useAdmin();
+  const { adminLogin, verifyAdminCode, isAdminAuthenticated, loading: authLoading } = useAdmin();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -67,8 +71,6 @@ const AdminLoginPage = () => {
 
     if (!formData.password) {
       newErrors.password = 'Password is required';
-    } else if (formData.password.length < 6) {
-      newErrors.password = 'Password must be at least 6 characters';
     }
 
     setErrors(newErrors);
@@ -90,6 +92,9 @@ const AdminLoginPage = () => {
       
       if (result.success) {
         navigate('/admin');
+      } else if (result.twoFactor) {
+        setChallenge(result.challenge);
+        setNotice(result.message || 'We emailed you a 6-digit code.');
       } else {
         setErrors({ submit: result.message || 'Login failed' });
       }
@@ -134,7 +139,31 @@ const AdminLoginPage = () => {
           </p>
         </div>
 
-        {/* Form - Clean white design matching website */}
+        {challenge ? (
+          <form className="mt-8 space-y-5 bg-white rounded-lg shadow-xl border-2 border-gray-100 p-8" onSubmit={async (e) => {
+            e.preventDefault();
+            setErrors({});
+            if (!/^\d{6}$/.test(code)) { setErrors({ submit: 'Enter the 6-digit code from the email' }); return; }
+            setLoading(true);
+            const result = await verifyAdminCode(challenge, code);
+            setLoading(false);
+            if (result.success) { navigate('/admin'); return; }
+            if (result.expired) { setChallenge(null); setCode(''); setNotice(''); }
+            setErrors({ submit: result.message });
+          }}>
+            <div className="text-center">
+              <h3 className="text-lg font-bold text-black">Check your email</h3>
+              <p className="mt-1 text-sm text-gray-600" role="status">{notice} It expires in 10 minutes.</p>
+            </div>
+            {errors.submit && <p role="alert" className="bg-red-50 border-l-4 border-red-400 p-3 rounded-lg text-sm text-red-700">{errors.submit}</p>}
+            <label htmlFor="admin-code" className="block text-sm font-bold text-black">Sign-in code</label>
+            <input id="admin-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+              className="block w-full px-4 py-3 border-2 border-gray-300 rounded-lg text-center text-2xl tracking-[0.5em] focus:border-orange-500 focus:outline-none" />
+            <button type="submit" disabled={loading} className="w-full py-3 rounded-lg text-sm font-bold text-white bg-orange-500 hover:bg-orange-600 disabled:bg-gray-400">{loading ? 'Checking…' : 'Verify and sign in'}</button>
+            <button type="button" onClick={() => { setChallenge(null); setCode(''); setErrors({}); }} className="w-full text-sm text-gray-600 hover:underline">Back to sign in</button>
+          </form>
+        ) : (
         <form className="mt-8 space-y-6 bg-white rounded-lg shadow-xl border-2 border-gray-100 p-8" onSubmit={handleSubmit}>
           {/* Company Branding */}
           <div className="text-center pb-6 border-b border-gray-200">
@@ -251,6 +280,7 @@ const AdminLoginPage = () => {
             </p>
           </div>
         </form>
+        )}
         
         {/* Additional Branding - Clean footer matching website */}
         <div className="text-center text-sm text-gray-500 mt-6">

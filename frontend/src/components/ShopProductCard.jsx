@@ -1,7 +1,13 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Heart, ShoppingBag, Eye, Star } from 'lucide-react';
-import { getImageUrl } from '../config';
+import React from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Heart, ShoppingBag, Star } from 'lucide-react';
+import LazyImage from './LazyImage';
+import SaleBadge from './SaleBadge';
+import { discountPercent } from '../utils/pricing';
+import { toggleWishlist, useIsSaved } from '../utils/wishlist';
+
+// Card widths in the product grids (2 columns on phones up to 5 on wide screens)
+const IMAGE_SIZES = '(min-width: 1280px) 19vw, (min-width: 1024px) 24vw, (min-width: 640px) 31vw, 46vw';
 
 /**
  * ShopProductCard
@@ -10,7 +16,7 @@ import { getImageUrl } from '../config';
  * 1. Top Image Tile:
  *    - Standalone distinct visual frame with rounded-2xl corners & Warm Ivory / neutral studio backdrop.
  *    - Full-bleed image with smooth scale on hover.
- *    - Floating badges (Discount % in Soft Burgundy #F4E9ED, Featured in Deep Burgundy #350A1B).
+ *    - Floating badges (Sale % in Deep Burgundy #5B1830 with cream text (SaleBadge), Featured in Deep Burgundy #350A1B).
  *    - Interactive hover action overlays (Wishlist toggle, Fast Quick Add in Royal Burgundy #5B1830).
  * 2. Bottom Details Section:
  *    - Category / Brand micro-tag (#746B6C).
@@ -21,36 +27,33 @@ import { getImageUrl } from '../config';
 const ShopProductCard = ({
   product,
   onAddToCart,
-  onBuyNow,
+
   isAddingToCart = false,
   isInCart = false,
-  cartQuantity = 0,
-  isFavorite = false,
-  onFavoriteToggle
+  cartQuantity = 0
 }) => {
   const navigate = useNavigate();
-  const [imgError, setImgError] = useState(false);
-  const [favorite, setFavorite] = useState(isFavorite);
+  const favorite = useIsSaved(product);
 
   if (!product) return null;
 
-  // Resolve image source
+  // Resolve image source (LazyImage adds the smaller, modern-format versions)
   const rawImage = product.image || (Array.isArray(product.images) && product.images.length > 0 ? product.images[0] : null);
-  const imageSrc = rawImage ? getImageUrl('products', rawImage) : null;
   const productUrl = product.slug ? `/product/${product.slug}` : `/product/${product._id || product.id}`;
   
   // Format prices
   const price = Number(product.price || 0);
   const originalPrice = product.originalPrice ? Number(product.originalPrice) : null;
-  const hasDiscount = originalPrice && originalPrice > price;
-  const discountPercent = product.discount || (hasDiscount ? Math.round(((originalPrice - price) / originalPrice) * 100) : 0);
+  const saving = discountPercent(price, originalPrice);
+  const hasDiscount = saving > 0;
   
   // SEO description snippet (from metaDescription or description)
   const metaSnippet = product.metaDescription || product.description || '';
   const cleanSnippet = metaSnippet.replace(/<[^>]*>?/gm, '').trim();
 
   // Ratings
-  const ratingValue = Number(product.rating || product.averageRating || 4.8);
+  // Only real ratings are shown - never an invented default.
+  const ratingValue = Number(product.rating || product.averageRating || 0);
   const reviewCount = product.reviewCount || product.numReviews || 0;
 
   // Stock
@@ -68,18 +71,15 @@ const ShopProductCard = ({
 
   const handleFavoriteClick = (e) => {
     e.stopPropagation();
-    const nextState = !favorite;
-    setFavorite(nextState);
-    if (onFavoriteToggle) {
-      onFavoriteToggle(product._id || product.id, nextState);
-    }
+    toggleWishlist(product);
   };
 
   const handleAddClick = (e) => {
     e.stopPropagation();
-    if (onAddToCart) {
-      onAddToCart(product, 1);
-    }
+    // a size has to be chosen on the product page first
+    if (product.hasSizes) return navigate(productUrl);
+    if (onAddToCart) onAddToCart(product, 1);
+    return undefined;
   };
 
   return (
@@ -92,11 +92,7 @@ const ShopProductCard = ({
         
         {/* Floating Top Badges */}
         <div className="absolute top-2.5 left-2.5 z-10 flex flex-col gap-1 pointer-events-none">
-          {discountPercent > 0 && (
-            <span className="bg-[#F4E9ED] text-[#5B1830] font-bold text-[10px] sm:text-xs px-2 py-0.5 rounded-md shadow-2xs border border-[#5B1830]/20 font-body">
-              -{discountPercent}%
-            </span>
-          )}
+          <SaleBadge percent={saving} className="self-start" />
           {product.featured && (
             <span className="bg-[#350A1B] text-white font-semibold text-[10px] sm:text-xs px-2 py-0.5 rounded-md shadow-2xs font-body">
               Featured
@@ -106,8 +102,10 @@ const ShopProductCard = ({
 
         {/* Wishlist Button (Top-Right) */}
         <button
+          type="button"
           onClick={handleFavoriteClick}
-          aria-label="Add to wishlist"
+          aria-pressed={favorite}
+          aria-label={favorite ? `Remove ${product.title} from saved items` : `Save ${product.title}`}
           className="absolute top-2.5 right-2.5 z-10 p-2 rounded-full bg-white/90 backdrop-blur-xs text-[#746B6C] hover:text-[#5B1830] hover:bg-white shadow-2xs border border-[#E8DED8]/60 transition-all duration-200"
         >
           <Heart 
@@ -116,12 +114,12 @@ const ShopProductCard = ({
         </button>
 
         {/* Primary Product Image */}
-        {!imgError && imageSrc ? (
-          <img
-            src={imageSrc}
+        {rawImage ? (
+          <LazyImage
+            src={rawImage}
+            optimizedImage={product.optimizedImage}
+            sizes={IMAGE_SIZES}
             alt={product.altText || product.title || 'Product'}
-            loading="lazy"
-            onError={() => setImgError(true)}
             className={`w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105 ${isOutOfStock ? 'grayscale-[40%] opacity-85' : ''}`}
           />
         ) : (
@@ -132,8 +130,9 @@ const ShopProductCard = ({
         )}
 
         {/* Quick Add To Bag Bar (Slide up on hover) */}
-        <div className="absolute inset-x-3 bottom-3 z-10 transition-all duration-300 transform translate-y-3 opacity-0 group-hover:translate-y-0 group-hover:opacity-100">
+        <div className="absolute inset-x-3 bottom-3 z-10 transition-all duration-300 transform translate-y-3 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100">
           <button
+            type="button"
             onClick={handleAddClick}
             disabled={isAddingToCart || isOutOfStock}
             className={`w-full py-2.5 px-3 rounded-xl font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition-all font-body cursor-pointer ${
@@ -144,7 +143,7 @@ const ShopProductCard = ({
           >
             <ShoppingBag className="w-3.5 h-3.5" />
             <span>
-              {isAddingToCart ? 'Adding...' : isOutOfStock ? 'Out of Stock' : isInCart ? `In Cart (${cartQuantity})` : 'Quick Add'}
+              {isAddingToCart ? 'Adding...' : isOutOfStock ? 'Out of Stock' : product.hasSizes ? 'Choose size' : isInCart ? `In Cart (${cartQuantity})` : 'Quick Add'}
             </span>
           </button>
         </div>
@@ -168,7 +167,9 @@ const ShopProductCard = ({
 
         {/* Product Title */}
         <h3 className="font-semibold text-sm sm:text-base text-[#241A1D] group-hover:text-[#5B1830] transition-colors line-clamp-1 leading-snug font-body">
-          {product.title || 'Untitled Product'}
+          <Link to={productUrl} onClick={(e) => e.stopPropagation()} className="focus-visible:underline focus-visible:outline-none">
+            {product.title || 'Untitled Product'}
+          </Link>
         </h3>
 
         {/* SEO Meta Description / Snippet */}
@@ -178,7 +179,8 @@ const ShopProductCard = ({
           </p>
         )}
 
-        {/* Star Rating Section */}
+        {/* Star Rating Section (only when the product has real ratings) */}
+        {ratingValue > 0 && (
         <div className="flex items-center gap-1.5 mt-1.5">
           <div className="flex items-center text-[#A66A12]">
             {[...Array(5)].map((_, i) => (
@@ -193,6 +195,7 @@ const ShopProductCard = ({
             {reviewCount > 0 && <span className="text-[#8B8080] ml-0.5">({reviewCount})</span>}
           </span>
         </div>
+        )}
 
         {/* Price Section */}
         <div className="flex items-baseline gap-2 mt-2 pt-1 border-t border-[#E8DED8]">

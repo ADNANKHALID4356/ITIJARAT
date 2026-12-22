@@ -2,10 +2,11 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
+import { cspPlugin } from './csp.config.js'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), cspPlugin()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -47,33 +48,22 @@ export default defineConfig({
               id.includes('node_modules/@emotion')) {
             return 'mui';
           }
-          if (id.includes('node_modules/recharts') ||
-              id.includes('node_modules/d3-') ||
-              id.includes('node_modules/victory')) {
+          // Recharts and its private dependencies (redux, immer, decimal...)
+          // are only used by admin/vendor dashboards - keep them together in
+          // one lazily loaded chunk.
+          if (/node_modules\/(recharts|d3-|victory|redux|@reduxjs|react-redux|immer|reselect|decimal\.js-light|es-toolkit|eventemitter3)/.test(id)) {
             return 'charts';
           }
-          // Phase 2.2: Split lucide-react icons for better tree-shaking
           if (id.includes('node_modules/lucide-react')) {
             return 'icons';
           }
-          // Phase 2.2: Separate framer-motion (heavy animation library)
-          if (id.includes('node_modules/framer-motion')) {
-            return 'animation';
-          }
-          // Phase 2.2: Utilities - keep small and separate
           if (id.includes('node_modules/axios')) {
             return 'api';
           }
-          // Phase 2.2: Remove lodash from utils, use lodash-es instead
-          if (id.includes('node_modules/lodash-es') ||
-              id.includes('node_modules/jwt-decode') ||
-              id.includes('node_modules/clsx')) {
-            return 'utils';
-          }
-          // Vendor chunk for other dependencies
-          if (id.includes('node_modules')) {
-            return 'vendor';
-          }
+          // NOTE: deliberately no catch-all "vendor" chunk. A catch-all is
+          // loaded on every page and drags admin-only libraries (react-dnd,
+          // popper, redux...) into the storefront's first load. Rollup places
+          // remaining dependencies next to the lazy routes that use them.
         },
         // Optimize chunk naming for better caching
         chunkFileNames: 'assets/js/[name].[hash].js',
@@ -144,6 +134,8 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
+      // Used by `vite preview`, where images are same-origin as in production
+      '/uploads': 'http://localhost:3001',
     },
   },
   cacheDir: 'node_modules/.vite',

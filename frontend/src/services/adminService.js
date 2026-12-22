@@ -3,6 +3,20 @@ import API from '../api.js';
 
 class AdminService {
   // Admin Authentication
+  static storeAdminSession(data) {
+    localStorage.setItem('adminToken', data.token);
+    localStorage.setItem('adminUser', JSON.stringify(data.admin));
+    localStorage.setItem('token', data.token); // Also set general token
+    localStorage.setItem('user', JSON.stringify(data.admin)); // Also set general user
+  }
+
+  // Second sign-in step when the server emails a code (ADMIN_2FA=email)
+  static async verifyAdminLoginCode(challenge, code) {
+    const response = await API.post('/admin/login/verify', { challenge, code });
+    if (response.data.token) AdminService.storeAdminSession(response.data);
+    return response.data;
+  }
+
   static async adminLogin(credentials) {
     try {
       const response = await API.post('/admin/login', credentials);

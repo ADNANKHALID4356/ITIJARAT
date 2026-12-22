@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Store, Search, Filter, Package, Phone, Mail } from 'lucide-react';
 import axios from 'axios';
 import { getApiUrl, getImageUrl } from '../config';
+import SaleBadge from '../components/SaleBadge';
 
 const WholesaleProducts = () => {
   const navigate = useNavigate();
@@ -141,11 +142,7 @@ const WholesaleProducts = () => {
                     alt={product.title}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
                   />
-                  {product.discount > 0 && (
-                    <div className="absolute top-2 right-2 bg-[#5B1830] text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs">
-                      -{product.discount}%
-                    </div>
-                  )}
+                  <SaleBadge percent={product.discount} className="absolute top-2 right-2" />
                 </div>
 
                 {/* Product Info */}

@@ -21,7 +21,10 @@ import {
   MessageSquare,
   LayoutGrid,
   Mail,
-  CreditCard
+  CreditCard,
+  Star,
+  RotateCcw,
+  Percent
 } from 'lucide-react';
 import { useAdmin } from '../../contexts/AdminContext';
 import { AdminAuthProvider } from '../../contexts/AdminAuthContext';
@@ -45,10 +48,13 @@ import PropertyManagement from './PropertyManagement';
 import PropertyDetail from './PropertyDetail';
 import WholesaleManagement from './WholesaleManagement';
 import FeedbackManagement from './FeedbackManagement';
+import ReviewManagement from './ReviewManagement';
 import NewsletterManagement from './NewsletterManagement';
 import HomepageManagement from './homepage';
 import PaymentAccountManagement from './PaymentAccountManagement';
 import SiteSettingsPage from './SiteSettingsPage';
+import ReturnsManagement from './ReturnsManagement';
+import DiscountsManagement from './DiscountsManagement';
 
 const AdminPage = () => {
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -70,7 +76,9 @@ const AdminPage = () => {
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, path: '/admin' },
     { id: 'homepage', label: 'Homepage', icon: LayoutGrid, path: '/admin/homepage' },
     { id: 'products', label: 'Products', icon: Package, path: '/admin/products' },
+    { id: 'discounts', label: 'Discounts', icon: Percent, path: '/admin/discounts' },
     { id: 'orders', label: 'My Orders', icon: ShoppingCart, path: '/admin/orders' },
+    { id: 'returns', label: 'Returns', icon: RotateCcw, path: '/admin/returns' },
     { id: 'multi-vendor-orders', label: 'Vendor Orders', icon: TrendingUp, path: '/admin/multi-vendor-orders' },
     { id: 'used-products', label: 'Used Products', icon: Recycle, path: '/admin/used-products' },
     { id: 'properties', label: 'Property Listings', icon: Home, path: '/admin/properties' },
@@ -80,6 +88,7 @@ const AdminPage = () => {
     { id: 'users', label: 'Users', icon: Users, path: '/admin/users' },
     { id: 'vendor-applications', label: 'Vendor Applications', icon: Store, path: '/admin/vendor-applications' },
     { id: 'vendors', label: 'Vendors', icon: Store, path: '/admin/vendors' },
+    { id: 'reviews', label: 'Reviews', icon: Star, path: '/admin/reviews' },
     { id: 'feedback', label: 'Feedback', icon: MessageSquare, path: '/admin/feedback' },
     { id: 'newsletter', label: 'Newsletter', icon: Mail, path: '/admin/newsletter' },
     { id: 'categories', label: 'Categories', icon: Tag, path: '/admin/categories' },
@@ -109,6 +118,8 @@ const AdminPage = () => {
         <Route index element={<AdminDashboard />} />
         <Route path="products" element={<ProductManagement />} />
         <Route path="orders" element={<OrderManagement />} />
+        <Route path="returns" element={<ReturnsManagement />} />
+        <Route path="discounts" element={<DiscountsManagement />} />
         <Route path="multi-vendor-orders" element={<EnhancedOrderManagement />} />
         <Route path="used-products" element={<UsedProductManagement />} />
         <Route path="used-products/:productId" element={<UsedProductDetail />} />
@@ -126,6 +137,7 @@ const AdminPage = () => {
         <Route path="vendor-dashboard/:vendorId" element={<VendorDashboardView />} />
         <Route path="vendor-applications" element={<VendorApplicationsPage />} />
         <Route path="vendor-applications/:id" element={<VendorApplicationDetailPage />} />
+        <Route path="reviews" element={<ReviewManagement />} />
         <Route path="feedback" element={<FeedbackManagement />} />
         <Route path="newsletter" element={<NewsletterManagement />} />
         <Route path="homepage" element={<HomepageManagement />} />

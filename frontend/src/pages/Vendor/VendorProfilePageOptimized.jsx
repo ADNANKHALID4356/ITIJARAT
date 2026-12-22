@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { MIN_PASSWORD_LENGTH, PASSWORD_RULE, passwordProblem } from '../../utils/passwordPolicy';
 import VendorLayout from '../../components/Vendor/VendorLayout';
 import { useVendorAuth } from '../../contexts/VendorAuthContext';
 import { vendorAPI, getImageUrl } from '../../services/vendorService';
@@ -318,8 +319,8 @@ const VendorProfilePageOptimized = () => {
       return;
     }
 
-    if (passwordData.newPassword.length < 6) {
-      setError('Password must be at least 6 characters long');
+    if (passwordProblem(passwordData.newPassword)) {
+      setError(PASSWORD_RULE);
       return;
     }
 
@@ -1109,7 +1110,7 @@ const VendorProfilePageOptimized = () => {
                     <div>
                       <h3 className="text-sm font-semibold text-yellow-800 mb-2">Password Security</h3>
                       <p className="text-sm text-yellow-700">
-                        Your password should be at least 6 characters long. Use a combination of letters, numbers, and special characters for better security.
+                        Your password should be at least {MIN_PASSWORD_LENGTH} characters long. Use a combination of letters, numbers, and special characters for better security.
                       </p>
                     </div>
                   </div>

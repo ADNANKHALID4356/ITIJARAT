@@ -1,417 +1,218 @@
-import React, { useEffect, useState } from 'react';
-import { useParams, useLocation, Link, useNavigate } from 'react-router-dom';
-import { 
-  XCircleIcon, 
-  CheckCircleIcon, 
-  TruckIcon, 
-  CheckIcon,
-  CogIcon
-} from '@heroicons/react/24/outline';
+import React, { useEffect } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { CheckCircle2, Package, Printer } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import OrderService from '../services/orderService';
-import { getImageUrl } from '../config';
+import LazyImage from '../components/LazyImage';
+import OrderLookupForm from '../components/order/OrderLookupForm';
+import ReturnPanel from '../components/order/ReturnPanel';
+import { formatPKR, getTotals } from '../utils/pricing';
+import { needsOrderEmail, rememberOrderEmail, rememberOrderKey } from '../utils/orderAccess';
+
+const METHOD_NAMES = {
+  advance_payment: 'Advance payment',
+  cash_on_delivery: 'Cash on delivery',
+  jazzcash: 'JazzCash',
+  easypaisa: 'EasyPaisa',
+  bank: 'Bank transfer'
+};
+
+const NEXT_STEPS = [
+  ['We check your payment', 'Our team compares your receipt with our account.'],
+  ['We prepare your order', 'This starts as soon as the payment is confirmed.'],
+  ['We ship it', 'You can follow each step on the order page.']
+];
+
+const COD_NEXT_STEPS = [
+  ['We confirm your order', 'We may call the number you gave to confirm the address.'],
+  ['We ship it', 'You can follow each step on the order page.'],
+  ['You pay on delivery', 'Pay the courier in cash when the order arrives.']
+];
+
+/** Customer words for each stored status (new and older order records). */
+const STATUS = {
+  placed: 'Order placed', pending: 'Order placed',
+  processing: 'Being prepared', confirmed: 'Being prepared',
+  shipped: 'On its way', delivered: 'Delivered',
+  cancelled: 'Cancelled', cancelled_by_customer: 'Cancelled', cancelled_by_user: 'Cancelled'
+};
+const statusText = (order) => STATUS[String(order.orderStatus || order.status || 'placed').toLowerCase()] || 'Order placed';
+
+const card = 'rounded-2xl border border-[#E8DED8] bg-white p-5 sm:p-6';
+const heading = 'font-body text-lg font-bold text-[#241A1D]';
+const outline = 'flex min-h-12 items-center justify-center gap-2 rounded-lg border border-[#D8C9C0] px-5 font-semibold text-[#5B1830] hover:bg-[#FAF7F3]';
 
 const OrderConfirmationPage = () => {
   const { orderNumber } = useParams();
-  const location = useLocation();
-  const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
-  
-  console.log('OrderConfirmationPage: orderNumber from params:', orderNumber);
-  console.log('OrderConfirmationPage: location.state:', location.state);
-  
-  const [order, setOrder] = useState(location.state?.order || null);
-  const [paymentResult, setPaymentResult] = useState(location.state?.paymentResult || null);
-  const [loading, setLoading] = useState(!order);
-  const [error, setError] = useState(null);
+  const navigate = useNavigate();
+  const { state, pathname } = useLocation();
+  const [params] = useSearchParams();
+  const justPlaced = Boolean(state?.justPlaced);
 
-  console.log('OrderConfirmationPage: initial order state:', order);
-  console.log('OrderConfirmationPage: initial loading state:', loading);
+  // A private key from the order email link: keep it on this device, then take it out of the address bar
+  const linkKey = params.get('key');
+  if (linkKey) rememberOrderKey(orderNumber, linkKey);
+  useEffect(() => {
+    if (linkKey) navigate(pathname, { replace: true, state });
+  }, [linkKey, navigate, pathname, state]);
+
+  const { data: order, isPending, error, refetch, isRefetching } = useQuery({
+    queryKey: ['order-confirmation', orderNumber],
+    queryFn: async () => {
+      const response = await OrderService.getOrderById(orderNumber);
+      return response.order || response;
+    },
+    // asking again does not help when the server wants the order email
+    retry: (count, err) => !needsOrderEmail(err) && count < 1
+  });
 
   useEffect(() => {
-    document.title = `Order Confirmation - ${orderNumber} | International Tijarat`;
-    
-    // Always fetch latest order data to ensure status is up-to-date
-    if (orderNumber) {
-      console.log('OrderConfirmationPage: Fetching latest order data for:', orderNumber);
-      fetchOrderDetails();
-    }
+    document.title = `Order ${orderNumber} | International Tijarat`;
   }, [orderNumber]);
 
-  const fetchOrderDetails = async () => {
-    try {
-      console.log('OrderConfirmationPage: Fetching order details for:', orderNumber);
-      setLoading(true);
-      setError(null);
-      
-      const response = await OrderService.getOrderById(orderNumber);
-      console.log('OrderConfirmationPage: Raw backend response:', response);
-      
-      // Transform backend data to frontend format
-      const orderData = transformBackendOrder(response);
-      console.log('OrderConfirmationPage: Transformed order data:', orderData);
-      setOrder(orderData);
-    } catch (err) {
-      console.error('OrderConfirmationPage: Error fetching order:', err);
-      setError('Order not found');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Calculate shipping cost based on cart items
-  const calculateShippingCost = (cartItems) => {
-    if (!cartItems || cartItems.length === 0) return 0;
-    
-    // Get the maximum shipping cost from all items
-    const shippingCosts = cartItems.map(item => {
-      const shipping = item.shipping || item.productData?.shipping || 0;
-      console.log(`Shipping for ${item.title}: ${shipping}`);
-      return Number(shipping);
-    }).filter(cost => !isNaN(cost) && cost > 0);
-    
-    console.log('All shipping costs:', shippingCosts);
-    
-    if (shippingCosts.length === 0) return 0;
-    
-    const maxShippingCost = Math.max(...shippingCosts);
-    console.log('Maximum shipping cost:', maxShippingCost);
-    
-    // Check if order qualifies for free shipping (10,000 or more)
-    const subtotal = cartItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-    console.log('Order subtotal:', subtotal);
-    
-    if (subtotal >= 10000) {
-      console.log('Order qualifies for free shipping (subtotal >= 10000)');
-      return 0;
-    }
-    
-    return maxShippingCost;
-  };
-
-  // Transform backend order format to frontend format
-  const transformBackendOrder = (backendOrder) => {
-    // Handle both direct order and wrapped response
-    const order = backendOrder.order || backendOrder;
-    
-    // Use stored shipping cost or calculate from cart items as fallback
-    let shippingCost = 0;
-    if (order.shippingCost !== undefined) {
-      // Use stored shipping cost (for new orders)
-      shippingCost = order.shippingCost;
-      console.log('🚢 [ORDER CONFIRMATION] Using stored shipping cost:', shippingCost);
-    } else {
-      // Fallback: calculate shipping cost from cart items (for old orders)
-      shippingCost = calculateShippingCost(order.cart);
-      console.log('🚢 [ORDER CONFIRMATION] Calculated shipping cost from cart:', shippingCost);
-    }
-    
-    const subtotal = order.cart ? order.cart.reduce((sum, item) => sum + (item.price * item.quantity), 0) : 0;
-    
-    return {
-      orderNumber: order._id || order.orderNumber || orderNumber,
-      status: order.status || 'placed',
-      
-      // Transform customer info
-      customerInfo: {
-        name: order.name,
-        email: order.email,
-        phone: order.phone
-      },
-      
-      // Transform shipping info
-      shippingInfo: {
-        street: order.address,
-        city: order.city,
-        state: '', // Not stored in backend
-        zipCode: '', // Not stored in backend
-        country: 'Pakistan', // Default
-        method: 'standard' // Default
-      },
-      
-      // Transform payment info
-      paymentInfo: {
-        method: order.paymentMethod || 'COD'
-      },
-      
-      // Transform cart items to items
-      items: order.cart ? order.cart.map(item => ({
-        name: item.title,
-        title: item.title,
-        price: item.price,
-        quantity: item.quantity,
-        selectedSize: item.selectedSize || null,
-        image: item.image,
-        productId: item.productId,
-        shipping: item.shipping || item.productData?.shipping || 0,
-        vendor: item.vendor || null
-      })) : [],
-      
-      // Calculate totals with actual shipping
-      totals: {
-        subtotal: subtotal,
-        shipping: shippingCost,
-        tax: 0, // Default
-        discount: 0, // Default
-        total: subtotal + shippingCost
-      },
-      
-      // Keep original data for reference
-      _original: order
-    };
-  };
-
-  const handlePrint = () => {
-    window.print();
-  };
-
-  if (loading) {
+  if (needsOrderEmail(error)) {
+    const wrong = error.response?.status === 404;
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-orange-500 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading order details...</p>
-        </div>
+      <div className="min-h-screen bg-[#FAF7F3] px-4 py-10 font-body sm:py-16">
+        <OrderLookupForm
+          orderNumber={orderNumber}
+          title="View your order"
+          intro={<>To protect your details, enter the email address used for order <strong className="break-all text-[#241A1D]">{orderNumber}</strong>.</>}
+          error={wrong ? 'That email address does not match this order. Check it and try again.' : null}
+          busy={isRefetching}
+          onSubmit={(num, email) => { rememberOrderEmail(orderNumber, email); refetch(); }}
+        />
+        <p className="mt-6 text-center text-sm text-[#6B6163]">
+          {isAuthenticated
+            ? <Link to="/orders" className="font-semibold text-[#5B1830] underline underline-offset-2">See all your orders</Link>
+            : <>Placed it with an account? <Link to="/login" state={{ from: { pathname } }} className="font-semibold text-[#5B1830] underline underline-offset-2">Log in</Link></>}
+        </p>
       </div>
     );
   }
 
-  if (error || !order) {
+  if (isPending) {
+    return <div className="min-h-screen bg-[#FAF7F3] py-24 text-center font-body text-[#6B6163]" role="status">Loading your order…</div>;
+  }
+
+  if (!order?._id) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="flex justify-center mb-4">
-            <XCircleIcon className="w-16 h-16 text-red-500" />
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">Order Not Found</h1>
-          <p className="text-gray-600 mb-6">{error || 'The order you are looking for does not exist.'}</p>
-          <Link
-            to="/"
-            className="bg-orange-500 text-white px-6 py-3 rounded-lg hover:bg-orange-600 transition-colors"
-          >
-            Return to Homepage
-          </Link>
-        </div>
+      <div className="min-h-screen bg-[#FAF7F3] px-4 py-24 text-center font-body">
+        <h1 className="font-display text-3xl font-bold text-[#241A1D]">We could not load this order</h1>
+        <p className="mx-auto mt-2 max-w-md text-[#6B6163]">
+          {error?.response?.status === 429
+            ? 'Too many attempts from this connection. For your security, please wait 15 minutes and try again.'
+            : `Check your connection and refresh the page. If it still does not appear, contact us with order number ${orderNumber}.`}
+        </p>
+        <Link to="/contact" className="mt-6 inline-flex min-h-12 items-center rounded-lg bg-[#5B1830] px-8 font-semibold text-white hover:bg-[#350A1B]">Contact support</Link>
       </div>
     );
   }
+
+  const items = order.cart || [];
+  const computed = getTotals(items);
+  const shipping = order.shippingCost ?? computed.shipping; // older orders did not store it
+  const paymentChecked = ['verified', 'completed'].includes(order.paymentStatus);
+  const cashOnDelivery = order.paymentMethod === 'cash_on_delivery';
+  const waiting = !paymentChecked && order.status === 'placed';
+  const nextSteps = cashOnDelivery ? COD_NEXT_STEPS : NEXT_STEPS;
 
   return (
-    <div className="min-h-screen bg-[#FAF7F3] py-12 font-body">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Success Header */}
-        <div className="bg-white rounded-lg shadow-sm p-8 mb-6 text-center">
-          <div className="flex justify-center mb-4">
-            <CheckCircleIcon className="w-16 h-16 text-[#5B1830]" />
-          </div>
-          <h1 className="text-3xl font-bold text-[#241A1D] mb-2 font-display">Order Confirmed!</h1>
-          <p className="text-xl text-gray-600 mb-4">Thank you for your purchase</p>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Order Details */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Order Items */}
-            <div className="bg-white rounded-lg shadow-sm p-6">
-              <h2 className="text-xl font-semibold mb-4">Order Items</h2>
-              <div className="space-y-4">
-                {order.items?.map((item, index) => (
-                  <div key={index} className="flex items-center space-x-4 py-4 border-b border-gray-100 last:border-b-0">
-                    <img
-                      src={getImageUrl('products', item.image) || '/placeholder-product.jpg'}
-                      alt={item.name || item.title}
-                      className="w-16 h-16 object-cover rounded-lg"
-                      onError={(e) => {
-                        e.target.onerror = null;
-                        e.target.src = '/assets/no-image.png';
-                      }}
-                    />
-                    <div className="flex-1">
-                      <h3 className="font-medium text-gray-900">{item.name || item.title}</h3>
-                      <p className="text-gray-600">
-                        Quantity: {item.quantity}
-                        {item.selectedSize && (
-                          <span className="ml-2 text-gray-700 font-medium">• Size: {item.selectedSize}</span>
-                        )}
-                      </p>
-                      {/* Vendor Information */}
-                      {item.vendor && (
-                        <div className="flex items-center mt-1">
-                          <span className="text-xs text-gray-500">Sold by:</span>
-                          <span className="text-xs font-medium text-emerald-600 ml-1 bg-emerald-50 px-2 py-0.5 rounded-full">
-                            {typeof item.vendor === 'object' && item.vendor.businessName 
-                              ? item.vendor.businessName 
-                              : item.vendor.name || 'Verified Vendor'}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                    <div className="text-right">
-                      <p className="font-semibold">
-                        PKR {(item.price * item.quantity).toFixed(2)}
-                      </p>
-                      <p className="text-sm text-gray-500">
-                        PKR {item.price} each
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Shipping Information */}
-            <div className="bg-white rounded-lg shadow-sm p-6">
-              <h2 className="text-xl font-semibold mb-4">Shipping Information</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <h3 className="font-medium text-gray-900 mb-2">Delivery Address</h3>
-                  <div className="text-gray-600">
-                    <p>{order.customerInfo?.name || order.customer?.name}</p>
-                    <p>{order.shippingInfo?.street || order.shippingAddress?.street}</p>
-                    <p>
-                      {order.shippingInfo?.city || order.shippingAddress?.city}, {order.shippingInfo?.state || order.shippingAddress?.state} {order.shippingInfo?.zipCode || order.shippingAddress?.zipCode}
-                    </p>
-                    <p>{order.shippingInfo?.country || order.shippingAddress?.country}</p>
-                  </div>
-                </div>
-                <div>
-                  <h3 className="font-medium text-gray-900 mb-2">Shipping Method</h3>
-                  <p className="text-gray-600 capitalize">
-                    {(order.shippingInfo?.method || order.shipping?.method)?.replace('_', ' ') || 'Standard Shipping'}
-                  </p>
-                  <p className="text-sm text-gray-500 mt-1">
-                    Estimated delivery: {OrderService.estimateDeliveryDate(order.shippingInfo?.method || order.shipping?.method)}
-                  </p>
-                  <p className="text-sm font-medium text-orange-600 mt-2">
-                    Shipping Cost: {order.totals?.shipping > 0 
-                      ? `PKR ${order.totals.shipping.toFixed(2)}` 
-                      : 'Free (Order ≥ PKR 10,000)'
-                    }
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Payment Information */}
-            <div className="bg-white rounded-lg shadow-sm p-6">
-              <h2 className="text-xl font-semibold mb-4">Payment Information</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <h3 className="font-medium text-gray-900 mb-2">Payment Method</h3>
-                  <p className="text-gray-600 capitalize">
-                    {(order.paymentInfo?.method || order.payment?.method)?.replace('_', ' ') || 'Credit Card'}
-                  </p>
-                  {paymentResult && (
-                    <p className="text-sm text-green-600 mt-1 flex items-center">
-                      <CheckIcon className="w-4 h-4 mr-1" />
-                      Payment Successful
-                    </p>
-                  )}
-                </div>
-                <div>
-                  <h3 className="font-medium text-gray-900 mb-2">Contact Information</h3>
-                  <div className="text-gray-600">
-                    <p>{order.customerInfo?.email || order.customer?.email}</p>
-                    <p>{order.customerInfo?.phone || order.customer?.phone}</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Order Summary */}
-          <div className="space-y-6">
-            <div className="bg-white rounded-lg shadow-sm p-6">
-              <h2 className="text-xl font-semibold mb-4">Order Summary</h2>
-              <div className="space-y-3">
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Subtotal</span>
-                  <span>PKR {order.totals?.subtotal?.toFixed(2) || '0.00'}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Shipping</span>
-                  <span>
-                    {order.totals?.shipping > 0 
-                      ? `PKR ${order.totals.shipping.toFixed(2)}` 
-                      : 'Free'
-                    }
-                  </span>
-                </div>
-                <div className="border-t pt-3">
-                  <div className="flex justify-between text-lg font-semibold">
-                    <span>Total</span>
-                    <span>PKR {order.totals?.total?.toFixed(2) || '0.00'}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="bg-white rounded-lg shadow-sm p-6">
-              <h2 className="text-xl font-semibold mb-4">What's Next?</h2>
-              <div className="space-y-3">
-                <button
-                  onClick={handlePrint}
-                  className="w-full bg-gray-100 text-gray-800 py-3 rounded-lg hover:bg-gray-200 transition-colors flex items-center justify-center"
-                >
-                  🖨️ Print Receipt
-                </button>
-                
-                <Link
-                  to={`/order/${order.orderNumber || orderNumber}`}
-                  className="w-full bg-[#5B1830] text-white py-3 rounded-lg hover:bg-[#350A1B] transition-colors flex items-center justify-center font-body font-semibold cursor-pointer shadow-sm"
-                >
-                  <TruckIcon className="w-5 h-5 mr-2" />
-                  Track Order
-                </Link>
-                
-                {isAuthenticated && (
-                  <Link
-                    to="/orders"
-                    className="w-full bg-[#B97855] text-white py-3 rounded-lg hover:bg-[#75462F] transition-colors flex items-center justify-center font-body font-semibold cursor-pointer shadow-sm"
-                  >
-                    📋 View Order History
-                  </Link>
-                )}
-                
-                <Link
-                  to="/products"
-                  className="w-full bg-blue-500 text-white py-3 rounded-lg hover:bg-blue-600 transition-colors flex items-center justify-center"
-                >
-                  🛍️ Continue Shopping
-                </Link>
-                
-                <Link
-                  to="/"
-                  className="w-full border border-gray-300 text-gray-700 py-3 rounded-lg hover:bg-gray-50 transition-colors flex items-center justify-center"
-                >
-                  🏠 Return to Homepage
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Support Information */}
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 mt-6">
-          <h3 className="text-lg font-semibold text-blue-900 mb-2">Need Help?</h3>
-          <p className="text-blue-800 mb-4">
-            If you have any questions about your order, please don't hesitate to contact us.
+    <div className="min-h-screen bg-[#FAF7F3] px-4 py-8 font-body sm:py-12">
+      <div className="mx-auto max-w-5xl">
+        <header className="text-center">
+          {justPlaced
+            ? <CheckCircle2 className="mx-auto h-14 w-14 text-[#1C6E49]" strokeWidth={1.5} aria-hidden="true" />
+            : <Package className="mx-auto h-14 w-14 text-[#5B1830]" strokeWidth={1.5} aria-hidden="true" />}
+          <h1 className="mt-3 font-display text-3xl font-bold text-[#241A1D] sm:text-4xl">
+            {justPlaced ? 'Thank you, we have your order' : 'Your order'}
+          </h1>
+          <p className="mt-2 text-[#6B6163]">Order number <strong className="break-all text-[#241A1D]">{order.orderNumber || orderNumber}</strong></p>
+          <p className="mt-3 inline-flex rounded-full bg-[#F4E9ED] px-4 py-1 text-sm font-semibold text-[#5B1830]">
+            <span className="sr-only">Status: </span>{statusText(order)}
           </p>
-          <div className="flex flex-wrap gap-4">
-            <Link
-              to="/ContactUsPage"
-              className="text-blue-600 hover:text-blue-800 font-medium"
-            >
-              📧 Contact Support
-            </Link>
-            <a
-              href="tel:+923005567507"
-              className="text-blue-600 hover:text-blue-800 font-medium"
-            >
-              📞 Call Us: +92 300 5567507
-            </a>
+        </header>
+
+        <div className="mt-8 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="space-y-5">
+            {waiting && (
+              <section className={card} aria-labelledby="next-title">
+                <h2 id="next-title" className={heading}>What happens next</h2>
+                <ol className="mt-4 space-y-4">
+                  {nextSteps.map(([name, text], i) => (
+                    <li key={name} className="flex gap-3">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F4E9ED] text-sm font-bold text-[#5B1830]" aria-hidden="true">{i + 1}</span>
+                      <p className="text-sm text-[#6B6163]"><strong className="block text-base font-semibold text-[#241A1D]">{name}</strong>{text}</p>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
+
+            <section className={card} aria-labelledby="items-title">
+              <h2 id="items-title" className={heading}>Items</h2>
+              <ul className="mt-2 divide-y divide-[#EDE5DF]">
+                {items.map((item, i) => (
+                  <li key={`${item.productId}-${i}`} className="flex gap-4 py-4">
+                    <LazyImage src={item.image} alt="" sizes="72px" className="h-[72px] w-[72px] shrink-0 rounded-lg border border-[#EDE5DF] bg-white object-contain" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-[#241A1D]">{item.title}</p>
+                      <p className="mt-0.5 text-sm text-[#6B6163]">
+                        Quantity {item.quantity}{item.selectedSize && ` · Size ${item.selectedSize}`}
+                        {item.vendor?.businessName && ` · Sold by ${item.vendor.businessName}`}
+                      </p>
+                    </div>
+                    <p className="whitespace-nowrap font-semibold text-[#241A1D]">{formatPKR(item.price * item.quantity)}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section className={`${card} grid gap-6 sm:grid-cols-2`} aria-label="Delivery and payment">
+              <div>
+                <h2 className={heading}>Delivery</h2>
+                <address className="mt-2 not-italic leading-relaxed text-[#6B6163]">
+                  {order.name}<br />{order.address}<br />{order.city}<br />{order.phone}
+                </address>
+              </div>
+              <div>
+                <h2 className={heading}>Payment</h2>
+                <p className="mt-2 text-[#6B6163]">{METHOD_NAMES[order.paymentMethod] || order.paymentMethod}</p>
+                <p className={`mt-1 text-sm font-semibold ${paymentChecked ? 'text-[#1C6E49]' : 'text-[#7A4A12]'}`}>
+                  {paymentChecked ? 'Payment received' : cashOnDelivery ? `Pay ${formatPKR(order.totalAmount ?? computed.total)} in cash on delivery` : 'Waiting for our team to check the payment'}
+                </p>
+              </div>
+            </section>
+
+            <ReturnPanel order={order} />
           </div>
+
+          <aside className="space-y-5">
+            <section className={card} aria-labelledby="total-title">
+              <h2 id="total-title" className={heading}>Order total</h2>
+              <dl className="mt-4 space-y-2 text-sm [&>div]:flex [&>div]:justify-between">
+                <div><dt className="text-[#6B6163]">Subtotal</dt><dd className="text-[#241A1D]">{formatPKR(computed.subtotal)}</dd></div>
+                <div><dt className="text-[#6B6163]">Shipping</dt><dd className={shipping > 0 ? 'text-[#241A1D]' : 'font-semibold text-[#1C6E49]'}>{shipping > 0 ? formatPKR(shipping) : 'Free'}</dd></div>
+                <div className="border-t border-[#EDE5DF] pt-3 text-lg font-bold"><dt className="text-[#241A1D]">Total</dt><dd className="text-[#5B1830]">{formatPKR(computed.subtotal + shipping)}</dd></div>
+              </dl>
+            </section>
+            <nav className="grid gap-2 print:hidden" aria-label="Order actions">
+              {isAuthenticated && (
+                <Link to={`/order/${order._id}`} className="flex min-h-12 items-center justify-center rounded-lg bg-[#5B1830] px-5 font-semibold text-white hover:bg-[#350A1B]">Track this order</Link>
+              )}
+              <Link to={`/order-confirmation/${encodeURIComponent(order.orderNumber || orderNumber)}/invoice`} className={outline}>View invoice</Link>
+              <Link to="/products" className={outline}>Continue shopping</Link>
+              <button type="button" onClick={() => window.print()} className={outline}>
+                <Printer className="h-4 w-4" aria-hidden="true" /> Print
+              </button>
+            </nav>
+            <p className="text-center text-sm text-[#6B6163] print:hidden">
+              Need help? <Link to="/contact" className="font-semibold text-[#5B1830] underline underline-offset-2">Contact us</Link> or call{' '}
+              <a href="tel:+923005567507" className="whitespace-nowrap font-semibold text-[#5B1830] underline underline-offset-2">+92 300 5567507</a>
+            </p>
+          </aside>
         </div>
       </div>
     </div>

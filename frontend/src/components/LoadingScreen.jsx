@@ -27,7 +27,9 @@ const LoadingScreen = () => {
         animation: 'fadeIn 0.5s ease-in'
       }}>
         <img 
-          src="/IT logo.jpeg" 
+          src="/brand/logo-256.png"
+          width="120"
+          height="120" 
           alt="International Tijarat" 
           style={{
             width: '120px',

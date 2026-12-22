@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MIN_PASSWORD_LENGTH, PASSWORD_RULE, passwordProblem } from '../utils/passwordPolicy';
 
 const AuthForm = ({ type, onSubmit, loading, apiError }) => {
   const [form, setForm] = useState({ name: "", email: "", password: "" });
@@ -29,8 +30,8 @@ const AuthForm = ({ type, onSubmit, loading, apiError }) => {
 
     if (!form.password) {
       newErrors.password = 'Password is required';
-    } else if (form.password.length < 6) {
-      newErrors.password = 'Password must be at least 6 characters long';
+    } else if (type === "register" && passwordProblem(form.password)) {
+      newErrors.password = PASSWORD_RULE;
     }
 
     setErrors(newErrors);
@@ -166,7 +167,7 @@ const AuthForm = ({ type, onSubmit, loading, apiError }) => {
           )}
           {type === "register" && (
             <p className="mt-1 text-xs text-gray-500">
-              Password must be at least 6 characters long
+              At least {MIN_PASSWORD_LENGTH} characters
             </p>
           )}
         </div>

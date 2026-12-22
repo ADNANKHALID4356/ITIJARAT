@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { MIN_PASSWORD_LENGTH, PASSWORD_RULE, passwordProblem } from '../utils/passwordPolicy';
 import { useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { KeyIcon, EyeIcon, EyeSlashIcon, LockClosedIcon } from '@heroicons/react/24/outline';
@@ -27,8 +28,8 @@ const ChangePasswordPage = () => {
       return;
     }
 
-    if (newPassword.length < 6) {
-      setError('New password must be at least 6 characters long');
+    if (passwordProblem(newPassword)) {
+      setError(PASSWORD_RULE);
       return;
     }
 
@@ -170,7 +171,7 @@ const ChangePasswordPage = () => {
                   </button>
                 </div>
                 <p className="mt-1 text-xs text-gray-600">
-                  Minimum 6 characters
+                  Minimum {MIN_PASSWORD_LENGTH} characters
                 </p>
               </div>
 

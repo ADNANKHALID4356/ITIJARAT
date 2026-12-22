@@ -54,7 +54,7 @@ export const getProductSchema = (product) => {
       "@type": "Offer",
       "price": product.price,
       "priceCurrency": product.currency || "PKR",
-      "availability": product.inStock 
+      "availability": (product.inStock ?? product.stock > 0)
         ? "https://schema.org/InStock" 
         : "https://schema.org/OutOfStock",
       "seller": {
@@ -76,11 +76,11 @@ export const getProductSchema = (product) => {
   }
 
   // Add ratings if available
-  if (product.rating && product.rating.average && product.rating.count) {
+  if (product.rating > 0 && product.reviewCount > 0) {
     schema.aggregateRating = {
       "@type": "AggregateRating",
-      "ratingValue": product.rating.average,
-      "reviewCount": product.rating.count
+      "ratingValue": product.rating,
+      "reviewCount": product.reviewCount
     };
   }
 

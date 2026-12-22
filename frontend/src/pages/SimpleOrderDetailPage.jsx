@@ -21,6 +21,7 @@ import { useVendorAuth } from '../contexts/VendorAuthContext';
 import { useNotification } from '../components/Notification';
 import StatusService from '../services/statusService';
 import OrderService from '../services/orderService';
+import PaymentReceipt from '../components/order/PaymentReceipt';
 
 // Simple status definitions for 6-status system
 const STATUS_INFO = {
@@ -1317,36 +1318,13 @@ const SimpleOrderDetailPage = () => {
               </div>
             </div>
 
-            {/* Payment Proof Section */}
-            {console.log('💳 PaymentReceipt check:', orderDetails?.paymentReceipt || orderDetails?.mainOrder?.paymentReceipt)}
+            {/* Payment receipt: private file, loaded with the viewer's login; admins confirm the payment here */}
             {(orderDetails.paymentReceipt || orderDetails?.mainOrder?.paymentReceipt) && (
-              <div className="bg-white rounded-lg shadow p-6">
-                <h3 className="text-lg font-medium text-gray-900 mb-4">Payment Proof</h3>
-                <div className="space-y-3">
-                  <div className="flex items-start">
-                    <CreditCardIcon className="h-5 w-5 text-gray-400 mr-3 mt-1" />
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-gray-900 mb-2">Payment Receipt</p>
-                      <div className="relative">
-                        <img 
-                          src={getImageUrl('payment-receipts', orderDetails.paymentReceipt || orderDetails?.mainOrder?.paymentReceipt)} 
-                          alt="Payment Receipt"
-                          className="max-w-full h-auto max-h-96 rounded-lg border border-gray-200 shadow-sm cursor-pointer hover:shadow-md transition-shadow"
-                          onClick={() => window.open(getImageUrl('payment-receipts', orderDetails.paymentReceipt || orderDetails?.mainOrder?.paymentReceipt), '_blank')}
-                        />
-                        <div className="mt-2">
-                          <button
-                            onClick={() => window.open(getImageUrl('payment-receipts', orderDetails.paymentReceipt || orderDetails?.mainOrder?.paymentReceipt), '_blank')}
-                            className="text-sm text-blue-600 hover:text-blue-800 underline"
-                          >
-                            View Full Size
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <PaymentReceipt
+                order={{ ...(orderDetails.mainOrder || {}), ...orderDetails, _id: orderDetails.mainOrder?._id || orderDetails._id || orderId }}
+                isAdmin={hasAdminToken}
+                onVerified={loadOrderDetails}
+              />
             )}
 
             {/* Status History */}

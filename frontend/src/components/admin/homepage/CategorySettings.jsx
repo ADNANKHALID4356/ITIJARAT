@@ -130,7 +130,7 @@ function CategorySettings() {
         setImagePreview(null);
       }
     } catch (err) {
-      setError('Failed to add category to homepage');
+      setError('Failed to add the category picture');
       console.error('Error with category operation:', err);
     }
   };
@@ -148,12 +148,12 @@ function CategorySettings() {
   };
 
   const handleDelete = async (categoryId) => {
-    if (!window.confirm('Are you sure you want to remove this category from homepage?')) return;
+    if (!window.confirm('Remove this category picture? The Categories page will use a product photo instead.')) return;
     
     try {
       const response = await API.delete(getApiUrl(`homepage/categories/${categoryId}`));
       if (response.data.success) {
-        toast.success('Category removed from homepage successfully');
+        toast.success('Category picture removed');
         await fetchCategories(); // Refresh both category lists
       }
     } catch (err) {
@@ -194,7 +194,7 @@ function CategorySettings() {
       {/* Categories Selection Section */}
       <div className="bg-white p-6 rounded-lg shadow">
         <h3 className="text-lg font-medium leading-6 text-gray-900 mb-4">
-          Add Category to Homepage
+          Category pictures for the Categories page
         </h3>
         <div className="mb-4">
           <div className="relative">
@@ -231,7 +231,7 @@ function CategorySettings() {
                     className="mt-2 inline-flex items-center px-3 py-2 border border-red-300 shadow-sm text-sm font-medium rounded text-red-700 bg-white hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
                   >
                     <MinusIcon className="h-4 w-4 mr-1" />
-                    Remove from Homepage
+                    Remove picture
                   </button>
                 ) : selectedCategory?._id === category._id ? (
                 <div className="mt-3 space-y-3">
@@ -286,7 +286,7 @@ function CategorySettings() {
                       disabled={!imageFile}
                       className="px-3 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      Add to Homepage
+                      Add picture
                     </button>
                   </div>
                 </div>
@@ -297,7 +297,7 @@ function CategorySettings() {
                   className="mt-2 ml-2 inline-flex items-center px-3 py-2 border border-green-300 shadow-sm text-sm font-medium rounded text-green-700 bg-white hover:bg-green-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500"
                 >
                   <PlusIcon className="h-4 w-4 mr-1" />
-                  Add to Homepage
+                  Add picture
                 </button>
               )}
             </div>
@@ -350,7 +350,7 @@ function CategorySettings() {
                         onClick={() => handleDelete(category._id)}
                         className="text-red-600 hover:text-red-900"
                       >
-                        Remove from Homepage
+                        Remove picture
                       </button>
                     </td>
                   </tr>

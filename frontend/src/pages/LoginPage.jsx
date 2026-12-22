@@ -1,19 +1,21 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import AuthForm from '../components/AuthForm';
 
 const LoginPage = () => {
   const navigate = useNavigate();
+  // Pages that ask for a login pass themselves along, so customers return to them.
+  const returnTo = useLocation().state?.from?.pathname || '/';
   const [notification, setNotification] = useState(null);
   const { login, loading, error, isAuthenticated } = useAuth();
 
   // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated) {
-      navigate('/', { replace: true });
+      navigate(returnTo, { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, navigate, returnTo]);
 
   // SEO: Dynamic document title and meta
   useEffect(() => {
@@ -43,7 +45,7 @@ const LoginPage = () => {
         
         // Small delay for UX before navigation
         setTimeout(() => {
-          navigate("/");
+          navigate(returnTo, { replace: true });
         }, 1500);
       } else {
         showNotification(result.error || "Login failed", "error");
@@ -51,7 +53,7 @@ const LoginPage = () => {
     } catch (err) {
       showNotification("An unexpected error occurred", "error");
     }
-  }, [login, navigate, showNotification]);
+  }, [login, navigate, returnTo, showNotification]);
 
   const Notification = ({ message, type }) => (
     <div className={`fixed top-4 right-4 z-50 px-6 py-4 rounded-xl shadow-2xl transform transition-all duration-500 ${

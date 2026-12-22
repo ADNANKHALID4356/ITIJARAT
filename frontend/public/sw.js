@@ -1,204 +1,141 @@
 /**
- * Service Worker for Offline Support & Aggressive Caching
- * Phase 5: Sub-1-second optimization for repeat visits
- * 
- * Strategy:
- * - Cache static assets aggressively (JS, CSS, images)
- * - Cache API responses with stale-while-revalidate
- * - Instant page loads for repeat visitors
+ * International Tijarat service worker
+ *
+ * Strategy (deliberately conservative - correctness over cleverness):
+ *  - /api/*            never intercepted. The backend sets per-route
+ *                      Cache-Control (private/no-store for user data, short
+ *                      public caching for catalogue data) and purges
+ *                      Cloudflare when admins edit content. A SW cache here
+ *                      would serve stale prices/stock and could leak one
+ *                      user's cart or orders to the next user of a browser.
+ *  - /assets/*         hashed + immutable build files: cache-first.
+ *  - images/uploads    stale-while-revalidate (instant repeat views; uploads
+ *                      get unique file names so they never go stale).
+ *  - page navigations  network-first, falling back to the cached app shell
+ *                      when offline or the network is very slow.
+ *
+ * Bump VERSION to force every client to drop all old caches.
  */
 
-const CACHE_NAME = 'it-v2';
-const API_CACHE = 'it-api-v2';
+const VERSION = 'v4';
+const ASSET_CACHE = `it-assets-${VERSION}`;
+const MEDIA_CACHE = `it-media-${VERSION}`;
+const PAGE_CACHE = `it-pages-${VERSION}`;
+const CURRENT_CACHES = [ASSET_CACHE, MEDIA_CACHE, PAGE_CACHE];
 
-// Assets to cache immediately on install
-const PRECACHE_ASSETS = [
-  '/',
-  '/IT logo.jpeg',
-  '/manifest.json'
-];
+const MAX_ASSET_ENTRIES = 150;
+const MAX_MEDIA_ENTRIES = 250;
+const NAVIGATION_TIMEOUT_MS = 4000;
+const APP_SHELL = '/';
 
-// Install event - precache critical assets
 self.addEventListener('install', (event) => {
-  console.log('[SW] Installing service worker...');
-  
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => {
-        console.log('[SW] Precaching assets');
-        return cache.addAll(PRECACHE_ASSETS);
-      })
-      .then(() => self.skipWaiting()) // Activate immediately
+    caches.open(PAGE_CACHE)
+      .then((cache) => cache.add(new Request(APP_SHELL, { cache: 'reload' })))
+      .catch(() => { /* offline install - shell is cached on first navigation */ })
+      .then(() => self.skipWaiting())
   );
 });
 
-// Activate event - cleanup old caches
 self.addEventListener('activate', (event) => {
-  console.log('[SW] Activating service worker...');
-  
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames
-          .filter((name) => name !== CACHE_NAME && name !== API_CACHE)
-          .map((name) => {
-            console.log('[SW] Deleting old cache:', name);
-            return caches.delete(name);
-          })
-      );
-    }).then(() => self.clients.claim()) // Take control immediately
+    caches.keys()
+      .then((names) => Promise.all(
+        names.filter((n) => !CURRENT_CACHES.includes(n)).map((n) => caches.delete(n))
+      ))
+      .then(() => self.clients.claim())
   );
 });
 
-// Fetch event - intelligent caching strategy
+// Keep caches bounded so the browser never evicts the whole origin.
+async function trimCache(cacheName, maxEntries) {
+  const cache = await caches.open(cacheName);
+  const keys = await cache.keys();
+  if (keys.length > maxEntries) {
+    await Promise.all(keys.slice(0, keys.length - maxEntries).map((k) => cache.delete(k)));
+  }
+}
+
+const isCacheable = (response) => response && response.status === 200 && response.type === 'basic';
+
+async function cacheFirst(request) {
+  const cache = await caches.open(ASSET_CACHE);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+
+  const response = await fetch(request);
+  if (isCacheable(response)) {
+    cache.put(request, response.clone()).then(() => trimCache(ASSET_CACHE, MAX_ASSET_ENTRIES));
+  }
+  return response;
+}
+
+async function staleWhileRevalidate(request, event) {
+  const cache = await caches.open(MEDIA_CACHE);
+  const cached = await cache.match(request);
+
+  const network = fetch(request)
+    .then((response) => {
+      if (isCacheable(response)) {
+        cache.put(request, response.clone()).then(() => trimCache(MEDIA_CACHE, MAX_MEDIA_ENTRIES));
+      }
+      return response;
+    })
+    .catch(() => cached || Response.error());
+
+  if (cached) {
+    event.waitUntil(network.catch(() => {}));
+    return cached;
+  }
+  return network;
+}
+
+async function networkFirstPage(request) {
+  const cache = await caches.open(PAGE_CACHE);
+
+  const timeout = new Promise((resolve) => setTimeout(resolve, NAVIGATION_TIMEOUT_MS, null));
+  const network = fetch(request).then((response) => {
+    if (isCacheable(response)) cache.put(APP_SHELL, response.clone());
+    return response;
+  });
+
+  try {
+    const response = await Promise.race([network, timeout]);
+    if (response) return response;
+    // Slow network: serve the cached shell, if any, otherwise keep waiting.
+    return (await cache.match(APP_SHELL)) || (await network);
+  } catch {
+    return (await cache.match(APP_SHELL)) || Response.error();
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
+  if (request.method !== 'GET') return;
+
   const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return; // analytics, fonts, CDNs
+  if (url.pathname.startsWith('/api/')) return;     // see header comment
 
-  // Skip non-GET requests
-  if (request.method !== 'GET') {
+  if (request.mode === 'navigate') {
+    event.respondWith(networkFirstPage(request));
     return;
   }
 
-  // Skip external resources (Facebook Pixel, Google Analytics, etc.)
-  // These cause CORS errors and should not be cached
-  if (!url.origin.includes('localhost') && 
-      !url.origin.includes('147.93.108.205') && 
-      url.origin !== location.origin) {
-    // Let browser handle external requests without SW interference
+  if (url.pathname.startsWith('/assets/')) {
+    event.respondWith(cacheFirst(request));
     return;
   }
 
-  // Skip authenticated, admin, vendor, and dynamic settings API requests
-  if (
-    url.pathname.startsWith('/api/vendors/') ||
-    url.pathname.startsWith('/api/admin/') ||
-    url.pathname.startsWith('/api/settings/') ||
-    url.pathname.startsWith('/api/auth/') ||
-    url.pathname.startsWith('/api/cart/') ||
-    url.pathname.startsWith('/api/orders/')
-  ) {
-    return;
+  if (url.pathname.startsWith('/uploads/') || /\.(png|jpe?g|webp|avif|gif|svg|ico)$/i.test(url.pathname)) {
+    event.respondWith(staleWhileRevalidate(request, event));
   }
-
-  // Strategy 1: Public API requests - Stale While Revalidate
-  if (url.pathname.startsWith('/api/')) {
-    event.respondWith(
-      caches.open(API_CACHE).then((cache) => {
-        return cache.match(request).then((cachedResponse) => {
-          // Fetch from network in background
-          const fetchPromise = fetch(request)
-            .then((networkResponse) => {
-              // Cache the new response
-              if (networkResponse && networkResponse.ok) {
-                cache.put(request, networkResponse.clone());
-              }
-              return networkResponse;
-            })
-            .catch((error) => {
-              console.warn('[SW] API fetch failed:', error);
-              // Return cached response if network fails
-              return cachedResponse;
-            });
-
-          // Return cached response immediately (if available), otherwise wait for network
-          return cachedResponse || fetchPromise;
-        });
-      }).catch((error) => {
-        console.error('[SW] Cache error:', error);
-        return fetch(request); // Fallback to network
-      })
-    );
-    return;
-  }
-
-  // Strategy 2: Uploaded media (/uploads/) - Network First so updated logos/images display immediately
-  if (url.pathname.startsWith('/uploads/')) {
-    event.respondWith(
-      fetch(request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.ok) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
-          }
-          return networkResponse;
-        })
-        .catch(() => caches.match(request))
-    );
-    return;
-  }
-
-  // Strategy 3: Static assets (JS, CSS, static public images) - Cache First
-  if (
-    url.pathname.match(/\.(js|css|png|jpg|jpeg|svg|webp|avif|woff2|woff|ttf)$/) ||
-    url.pathname.startsWith('/assets/')
-  ) {
-    event.respondWith(
-      caches.open(CACHE_NAME).then((cache) => {
-        return cache.match(request).then((cachedResponse) => {
-          if (cachedResponse) {
-            // Return cached version immediately
-            return cachedResponse;
-          }
-
-          // Fetch from network and cache
-          return fetch(request)
-            .then((networkResponse) => {
-              if (networkResponse && networkResponse.ok) {
-                cache.put(request, networkResponse.clone());
-              }
-              return networkResponse;
-            })
-            .catch((error) => {
-              console.warn('[SW] Static asset fetch failed:', url.pathname, error);
-              // Return a basic response to prevent crashes
-              return new Response('', { status: 404, statusText: 'Not Found' });
-            });
-        });
-      }).catch((error) => {
-        console.error('[SW] Cache error:', error);
-        return fetch(request).catch(() => {
-          return new Response('', { status: 404, statusText: 'Not Found' });
-        });
-      })
-    );
-    return;
-  }
-
-  // Strategy 3: HTML pages - Network First (always fresh content)
-  if (request.headers.get('accept').includes('text/html')) {
-    event.respondWith(
-      fetch(request)
-        .then((networkResponse) => {
-          // Cache the HTML for offline access
-          return caches.open(CACHE_NAME).then((cache) => {
-            cache.put(request, networkResponse.clone());
-            return networkResponse;
-          });
-        })
-        .catch(() => {
-          // Fallback to cache if network fails
-          return caches.match(request);
-        })
-    );
-    return;
-  }
-
-  // Default: Network only
-  event.respondWith(fetch(request));
+  // Everything else: default browser behaviour.
 });
 
-// Message event - allow clients to skip waiting
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
-  }
-  
-  if (event.data && event.data.type === 'CLEAR_CACHE') {
-    event.waitUntil(
-      caches.keys().then((cacheNames) => {
-        return Promise.all(cacheNames.map((name) => caches.delete(name)));
-      })
-    );
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+  if (event.data?.type === 'CLEAR_CACHE') {
+    event.waitUntil(caches.keys().then((names) => Promise.all(names.map((n) => caches.delete(n)))));
   }
 });

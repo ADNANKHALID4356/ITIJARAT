@@ -1,27 +1,9 @@
 // Order Service - Complete Order Management for International Tijarat
 import API from '../api.js';
+import { orderAccessHeaders } from '../utils/orderAccess';
 
 class OrderService {
-  // Create a new order
-  static async createOrder(orderData) {
-    try {
-      // Use the main orders endpoint for both authenticated and guest users
-      const endpoint = '/orders';
-      
-      
-      const response = await API.post(endpoint, orderData);
-      
-      return response.data;
-    } catch (error) {
-      console.error('OrderService: Error creating order:', error);
-      console.error('OrderService: Error response:', error.response?.data);
-      console.error('OrderService: Error status:', error.response?.status);
-      console.error('OrderService: Full error object:', JSON.stringify(error.response?.data, null, 2));
-      throw error;
-    }
-  }
-
-  // Create order with payment receipt for advance payments
+  // Place an order (FormData: orderData JSON, plus paymentReceipt for advance payment)
   static async createOrderWithReceipt(formData) {
     try {
       const endpoint = '/orders/with-receipt';
@@ -41,16 +23,13 @@ class OrderService {
     }
   }
 
-  // Get order by ID
+  // One order by number: shown to its owner, an admin, or a browser holding
+  // the order's private key or email (see utils/orderAccess.js)
   static async getOrderById(orderId) {
-    try {
-      // Use public confirmation endpoint for order confirmation page
-      const response = await API.get(`/orders/confirmation/${orderId}`);
-      return response.data;
-    } catch (error) {
-      console.error('Error fetching order:', error);
-      throw error;
-    }
+    const response = await API.get(`/orders/confirmation/${encodeURIComponent(orderId)}`, {
+      headers: orderAccessHeaders(orderId)
+    });
+    return response.data;
   }
 
   // Get detailed order information for tracking/details view
@@ -68,8 +47,6 @@ class OrderService {
   // Get user's order history with pagination
   static async getUserOrders(page = 1, limit = 10) {
     try {
-      // Debug token information
-      const token = localStorage.getItem('token');
       
       const response = await API.get('/orders/user/my-orders', {
         params: { page, limit }
@@ -357,7 +334,7 @@ class OrderService {
         hasSplitOrder: false 
       };
       
-    } catch (error) {
+    } catch {
       
       // ✅ NEW: Try to get current order status instead of returning null
       try {
@@ -368,7 +345,7 @@ class OrderService {
           parts: [], 
           hasSplitOrder: false 
         };
-      } catch (orderError) {
+      } catch {
         return { status: null, parts: [], hasSplitOrder: false }; // Will fallback to original order status
       }
     }

@@ -48,7 +48,7 @@ export const useAnalytics = () => {
         if (gtmScript && gtmScript.src.includes(gtmContainer)) {
           console.log('✅ GTM Container loaded correctly:', gtmContainer);
         } else {
-          console.error('❌ GTM Container not found or wrong ID');
+          console.info('ℹ️ GTM not loaded yet (it is deferred until after LCP + 5s by index.html)');
         }
       }, 2000);
     }

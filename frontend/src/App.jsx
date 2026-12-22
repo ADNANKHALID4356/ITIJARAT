@@ -2,6 +2,7 @@ import React, { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HelmetProvider } from 'react-helmet-async';
+import DefaultSeo from './components/DefaultSeo';
 
 // Optimized QueryClient with balanced caching
 const queryClient = new QueryClient({
@@ -28,19 +29,19 @@ import { SiteSettingsProvider } from './contexts/SiteSettingsContext';
 import NotificationProvider from './contexts/NotificationContext';
 import useAnalytics from './hooks/useAnalytics';
 import Navbar from './components/Navbar';
+import Footer from './components/Footer';
+import CookieConsent from './components/CookieConsent';
 import ScrollToTop from './components/ScrollToTop';
+import MobileTabBar from './components/MobileTabBar';
+import AppErrorBoundary from './components/AppErrorBoundary';
 import './App.css';
 
-// MODERN AESTHETIC LOADER: Google-style shimmer
+// Route-level loading state: keeps the page background and height stable
+// (no white flash, no footer jump) and shows a slim progress bar at the top.
+// The bar only appears after 150ms, so fast navigations show nothing at all.
 const PageLoader = () => (
-  <div className="flex flex-col items-center justify-center min-h-screen bg-white">
-    <div className="relative w-24 h-1 shimmer-bg rounded-full overflow-hidden mb-4">
-      <div className="absolute inset-0 bg-white/20 animate-pulse"></div>
-    </div>
-    <p className="text-black text-xs tracking-widest uppercase font-medium animate-pulse" 
-       style={{ fontFamily: 'var(--font-serif)' }}>
-      Loading Excellence
-    </p>
+  <div className="min-h-screen bg-[#FAF7F3]" role="status" aria-label="Loading page">
+    <div className="it-route-progress" />
   </div>
 );
 
@@ -50,6 +51,9 @@ import Home from './pages/Home';
 // Lazy load ALL other pages for optimal performance
 // Public Pages
 const AllProductsPage = lazy(() => import('./pages/AllProductsPage'));
+const CategoriesPage = lazy(() => import('./pages/CategoriesPage'));
+const AccountPage = lazy(() => import('./pages/AccountPage'));
+const BestSellersPage = lazy(() => import('./pages/BestSellersPage'));
 const GroupCategoryPage = lazy(() => import('./pages/GroupCategoryPage'));
 const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'));
 const CartPage = lazy(() => import('./pages/CartPage'));
@@ -64,7 +68,9 @@ const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
 const TermsConditionsPage = lazy(() => import('./pages/TermsConditionsPage'));
 const SearchPage = lazy(() => import('./pages/SearchPage'));
 const VendorMarketplacePage = lazy(() => import('./pages/VendorMarketplacePage'));
-const ContactPage = lazy(() => import('./pages/ContactPage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
+const ReturnsPolicyPage = lazy(() => import('./pages/ReturnsPolicyPage'));
+const WishlistPage = lazy(() => import('./pages/WishlistPage'));
 const ComingSoon = lazy(() => import('./components/ComingSoon'));
 
 // User Pages
@@ -73,6 +79,8 @@ const ChangePasswordPage = lazy(() => import('./pages/ChangePasswordPage'));
 const SimpleOrderHistoryPage = lazy(() => import('./pages/SimpleOrderHistoryPage'));
 const SimpleOrderDetailPage = lazy(() => import('./pages/SimpleOrderDetailPage'));
 const OrderConfirmationPage = lazy(() => import('./pages/OrderConfirmationPage'));
+const InvoicePage = lazy(() => import('./pages/InvoicePage'));
+const AlertUnsubscribePage = lazy(() => import('./pages/AlertUnsubscribePage'));
 const TrackOrderPage = lazy(() => import('./pages/TrackOrderPage'));
 
 // Used Products Pages
@@ -136,23 +144,32 @@ const AppContent = () => {
 
   return (
     <div className={isAdminRoute ? 'admin-layout' : isVendorRoute ? 'vendor-layout' : 'main-website'}>
+      <DefaultSeo />
       {/* Only show navbar if NOT on admin or vendor routes */}
       {!isAdminRoute && !isVendorRoute && <Navbar />}
+      {!isAdminRoute && !isVendorRoute && <MobileTabBar />}
       
       {/* ScrollToTop component to handle automatic scrolling on route changes */}
       <ScrollToTop />
       
+      <AppErrorBoundary resetKey={location.pathname}>
       <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/products" element={<AllProductsPage />} />
+          <Route path="/categories" element={<CategoriesPage />} />
+          <Route path="/account" element={<AccountPage />} />
+          <Route path="/best-sellers" element={<BestSellersPage />} />
           <Route path="/search" element={<SearchPage />} />
+          <Route path="/wishlist" element={<WishlistPage />} />
           <Route path="/marketplace" element={<VendorMarketplacePage />} />
           <Route path="/category-group/:groupName" element={<GroupCategoryPage />} />
           <Route path="/product/:id" element={<ProductDetailPage />} />
           <Route path="/cart" element={<CartPage />} />
           <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/order-confirmation/:orderNumber" element={<OrderConfirmationPage />} />
+          <Route path="/order-confirmation/:orderNumber/invoice" element={<InvoicePage />} />
+          <Route path="/alerts/unsubscribe" element={<AlertUnsubscribePage />} />
           <Route path="/track-order/:orderNumber" element={<TrackOrderPage />} />
           <Route path="/track-order" element={<TrackOrderPage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -168,6 +185,7 @@ const AppContent = () => {
           <Route path="/privacy" element={<PrivacyPolicyPage />} />
           <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
           <Route path="/terms" element={<TermsConditionsPage />} />
+          <Route path="/returns" element={<ReturnsPolicyPage />} />
           <Route path="/terms-conditions" element={<TermsConditionsPage />} />
           <Route path="/simple-order-history" element={<SimpleOrderHistoryPage />} />
           <Route path="/coming-soon" element={<ComingSoon />} />
@@ -465,10 +483,15 @@ const AppContent = () => {
               </Suspense>
             } 
           />
-          <Route path="/contact" element={<ContactPage />} />
           <Route path="/vendor/application-status" element={<ApplicationStatusPage />} />
+          {/* Any other address */}
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
+      </AppErrorBoundary>
+      {/* One shared footer for every shopper page */}
+      {!isAdminRoute && !isVendorRoute && <Footer />}
+      {!isAdminRoute && !isVendorRoute && <CookieConsent />}
     </div>
   );
 };
@@ -484,7 +507,7 @@ function App() {
                 <VendorAuthProvider>
                   <NotificationProvider>
                     <CartProvider>
-                      <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+                      <Router>
                         <AppContent />
                       </Router>
                     </CartProvider>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { PASSWORD_RULE, passwordProblem } from '../utils/passwordPolicy';
 import { useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { EnvelopeIcon, KeyIcon, ShieldCheckIcon, ClockIcon } from '@heroicons/react/24/outline';
@@ -127,8 +128,8 @@ const ForgotPasswordPage = () => {
       return;
     }
 
-    if (newPassword.length < 6) {
-      setError('Password must be at least 6 characters long');
+    if (passwordProblem(newPassword)) {
+      setError(PASSWORD_RULE);
       return;
     }
 
