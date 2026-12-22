@@ -1,11 +1,13 @@
 const User = require('../models/User');
+const { PASSWORD_RULE, passwordProblem } = require('../utils/passwordPolicy');
 const jwt = require('jsonwebtoken');
+const { JWT_SECRET } = require('../config/jwt');
 const bcrypt = require('bcryptjs');
 const { sendPasswordResetOTP } = require('../services/emailService');
 
 // Generate JWT token
 const generateToken = (userId, email) => {
-  return jwt.sign({ userId, email }, process.env.JWT_SECRET || 'fallback_secret', {
+  return jwt.sign({ userId, email }, JWT_SECRET, {
     expiresIn: '30d'
   });
 };
@@ -41,10 +43,10 @@ const register = async (req, res) => {
     }
 
     // Validate password strength
-    if (password.length < 6) {
+    if (passwordProblem(password)) {
       return res.status(400).json({
         success: false,
-        message: 'Password must be at least 6 characters long'
+        message: PASSWORD_RULE
       });
     }
 
@@ -91,7 +93,7 @@ const login = async (req, res) => {
     const { email, password } = req.body;
 
     // Validate input
-    if (!email || !password) {
+    if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
       return res.status(400).json({
         success: false,
         message: 'Email and password are required'
@@ -280,10 +282,10 @@ const changePassword = async (req, res) => {
       });
     }
 
-    if (newPassword.length < 6) {
+    if (passwordProblem(newPassword)) {
       return res.status(400).json({
         success: false,
-        message: 'New password must be at least 6 characters long'
+        message: PASSWORD_RULE
       });
     }
 
@@ -491,7 +493,7 @@ const verifyResetOTP = async (req, res) => {
     // OTP verified successfully - generate a temporary reset token
     const resetToken = jwt.sign(
       { userId: user._id, email: user.email, purpose: 'password-reset' },
-      process.env.JWT_SECRET || 'fallback_secret',
+      JWT_SECRET,
       { expiresIn: '15m' }
     );
 
@@ -523,17 +525,17 @@ const resetPassword = async (req, res) => {
     }
 
     // Validate password strength
-    if (newPassword.length < 6) {
+    if (passwordProblem(newPassword)) {
       return res.status(400).json({
         success: false,
-        message: 'Password must be at least 6 characters long'
+        message: PASSWORD_RULE
       });
     }
 
     // Verify reset token
     let decoded;
     try {
-      decoded = jwt.verify(resetToken, process.env.JWT_SECRET || 'fallback_secret');
+      decoded = jwt.verify(resetToken, JWT_SECRET);
     } catch (error) {
       return res.status(400).json({
         success: false,

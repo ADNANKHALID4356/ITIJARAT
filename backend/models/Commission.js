@@ -259,7 +259,7 @@ commissionSchema.virtual('profitMargin').get(function() {
 });
 
 // Pre-save middleware to calculate final amounts
-commissionSchema.pre('save', function(next) {
+commissionSchema.pre('save', function() {
   // Calculate base commission and vendor earnings
   this.commissionAmount = (this.orderAmount * this.commissionRate) / 100;
   this.vendorEarnings = this.orderAmount - this.commissionAmount;
@@ -277,7 +277,6 @@ commissionSchema.pre('save', function(next) {
   this.finalCommissionAmount = Math.max(0, this.finalCommissionAmount);
   this.finalVendorEarnings = Math.max(0, this.finalVendorEarnings);
   
-  next();
 });
 
 // Instance methods

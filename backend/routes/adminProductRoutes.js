@@ -97,8 +97,9 @@ router.post('/',
     }
 
     // Create the product using standardized image path format
+    const { rating, reviewCount, ...productInput } = req.body; // computed from reviews, never set by hand
     const productData = {
-      ...req.body,
+      ...productInput,
       image: finalPrimaryImage, // Use the correctly prioritized primary image
       images: images.length > 0 ? images : [], // Multiple images array
       video: video, // Video file
@@ -583,8 +584,9 @@ router.put('/:id',
     }
 
     // Prepare update data
+    const { rating, reviewCount, ...productInput } = req.body; // computed from reviews, never set by hand
     const updateData = {
-      ...req.body,
+      ...productInput,
       mainCategory: mainCategory ? [mainCategory] : undefined,
       subCategory: subCategory ? [subCategory] : undefined,
       category: category ? [category] : mainCategory ? [mainCategory] : undefined

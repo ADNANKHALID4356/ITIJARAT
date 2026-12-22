@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const { JWT_SECRET } = require('../config/jwt');
 const User = require('../models/User');
 
 // Protect routes - verify JWT token and set user
@@ -15,7 +16,8 @@ const protect = async (req, res, next) => {
     }
 
     // Verify token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback_secret_key');
+    const decoded = jwt.verify(token, JWT_SECRET);
+    if (decoded.purpose === 'password-reset') throw new Error('Invalid token type');
     
     // Find user
     const user = await User.findById(decoded.userId || decoded.id).select('-password');
@@ -101,7 +103,8 @@ const optionalAuth = async (req, res, next) => {
       return next();
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback_secret_key');
+    const decoded = jwt.verify(token, JWT_SECRET);
+    if (decoded.purpose === 'password-reset') throw new Error('Invalid token type');
     
     // Find user
     const user = await User.findById(decoded.userId || decoded.id).select('-password');

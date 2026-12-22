@@ -3,15 +3,19 @@ const express = require('express');
 const router = express.Router();
 const multer = require('multer');
 const path = require('path');
-const { authenticateToken, authenticateAdmin } = require('../middleware/auth');
+const { authenticateToken, authenticateAdmin, optionalAuthentication } = require('../middleware/auth');
+const { orderLookupLimiter } = require('../middleware/security');
+const { getReturnStatus, requestReturn } = require('../controllers/returnController');
+const mongoose = require('mongoose');
+const Order = require('../models/Order');
 const cacheService = require('../services/cacheService');
 const cacheInvalidator = require('../utils/cacheInvalidator');
 const {
   createOrder,
-  addOrder,
   getAllOrders,
   getOrderById,
   getOrderDetails,
+  getPaymentReceipt,
   // updateOrderStatus, // REMOVED - Status changes disabled
   confirmOrder,
   cancelOrder,
@@ -49,14 +53,8 @@ const upload = multer({
   limits: {
     fileSize: 5 * 1024 * 1024 // 5MB limit
   },
-  fileFilter: (req, file, cb) => {
-    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'application/pdf'];
-    if (allowedTypes.includes(file.mimetype)) {
-      cb(null, true);
-    } else {
-      cb(new Error('Invalid file type. Only JPEG, PNG, WebP images and PDF files are allowed.'), false);
-    }
-  }
+  // Public endpoint: extension and MIME type must both be an image/PDF.
+  fileFilter: require('../middleware/uploadGuard').safeImageOrPdfFilter
 });
 
 // Order routes
@@ -71,7 +69,7 @@ const ORDER_STATS_CACHE = 600; // 10 minutes for admin stats
 router.post('/', upload.single('paymentProof'), async (req, res, next) => {
   await cacheInvalidator.invalidateOrders();
   next();
-}, addOrder); // Legacy compatibility
+}, createOrder); // Older address, same checks
 router.post('/create', upload.single('paymentProof'), async (req, res, next) => {
   await cacheInvalidator.invalidateOrders();
   next();
@@ -115,10 +113,13 @@ router.post('/:orderId/verify-payment', authenticateAdmin, async (req, res, next
       paymentStatus: 'verified',
       status: 'confirmed',
       lastStatusUpdate: new Date(),
+      // who confirmed it and when, for the audit trail
+      paymentVerifiedBy: mongoose.Types.ObjectId.isValid(req.user?.userId) ? req.user.userId : null,
+      paymentVerifiedAt: new Date(),
       $push: {
         statusHistory: {
           status: 'payment_verified',
-          updatedBy: req.admin?.name || 'Admin',
+          updatedBy: req.user?.name || req.user?.email || 'Admin',
           reason: 'Payment verified by admin',
           timestamp: new Date(),
           userRole: 'admin'
@@ -153,7 +154,8 @@ router.post('/:orderId/verify-payment', authenticateAdmin, async (req, res, next
     });
   }
 }); // Payment verification endpoint
-router.get('/confirmation/:id', cacheService.middleware(ORDER_DETAIL_CACHE), getOrderById); // Public order confirmation - no auth required
+// Order pages for customers: owner, admin, the order's email or its private key (services/orderAccess.js)
+router.get('/confirmation/:id', orderLookupLimiter, optionalAuthentication, getOrderById);
 
 // Admin routes (require admin authentication)
 router.get('/all', authenticateAdmin, cacheService.middleware(ORDER_CACHE), getAllOrders);
@@ -186,27 +188,21 @@ const { getSplitOrderDetails } = require('../controllers/mixedOrderController');
 // Customer split-details endpoint (authenticated)
 router.get('/:orderId/split-details', authenticateToken, getSplitOrderDetails); // Customer order details with unified status
 
-// TEST ROUTE - Temporary debugging
-router.get('/test-auth', authenticateToken, (req, res) => {
-  res.json({ 
-    success: true, 
-    message: 'Authentication test successful',
-    user: req.user 
-  });
-});
-
 // Specific admin routes (before parameter routes)
 // Note: Using getAllOrders with query parameters instead of separate endpoints
 
 // Import enhanced tracking controller
 const { trackOrder, getOrderStatus } = require('../controllers/enhancedOrderTracking');
 
-// Public order tracking routes (no authentication required)
-router.get('/:orderNumber/track', trackOrder); // Enhanced tracking with detailed status
-router.get('/:orderNumber/status', getOrderStatus); // Quick status check
+// Order tracking: owner, admin, the order email or its private key
+router.get('/:orderNumber/track', orderLookupLimiter, optionalAuthentication, trackOrder); // Enhanced tracking with detailed status
+router.get('/:orderNumber/status', orderLookupLimiter, optionalAuthentication, getOrderStatus); // Quick status check
 
 // Public order details route (with optional email verification)
-router.get('/:id/details', getOrderDetails); // Detailed order info for customer
+router.get('/:id/receipt', orderLookupLimiter, optionalAuthentication, getPaymentReceipt); // owner or admin only
+router.get('/:id/return', orderLookupLimiter, optionalAuthentication, getReturnStatus); // return window and request status
+router.post('/:id/return', orderLookupLimiter, optionalAuthentication, requestReturn); // ask to return delivered items
+router.get('/:id/details', orderLookupLimiter, optionalAuthentication, getOrderDetails); // Detailed order info for customer
 
 // Generic routes with parameters (MUST come after specific routes)
 router.get('/:id', authenticateAdmin, getOrderById);

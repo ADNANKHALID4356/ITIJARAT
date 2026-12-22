@@ -28,6 +28,20 @@ const productSchema = new mongoose.Schema({
     min: [0, 'Discount cannot be negative'],
     max: [100, 'Discount cannot be more than 100%']
   },
+  // Set while an admin discount campaign applies; keeps the prices to restore (services/promotions.js)
+  promotion: {
+    type: new mongoose.Schema({
+      campaign: { type: mongoose.Schema.Types.ObjectId, ref: 'Promotion' },
+      name: String,
+      type: { type: String, enum: ['percent', 'fixed'] },
+      value: Number,
+      endsAt: Date,
+      basePrice: Number,
+      baseOriginalPrice: Number,
+      baseDiscount: Number
+    }, { _id: false }),
+    default: undefined
+  },
   image: {
     type: String,
     required: false,
@@ -186,6 +200,9 @@ const productSchema = new mongoose.Schema({
     type: Number,
     default: 0
   },
+  // Computed from approved reviews (services/reviewService.js) - never set by hand
+  rating: { type: Number, default: 0, min: 0, max: 5 },
+  reviewCount: { type: Number, default: 0, min: 0 },
   salesCount: {
     type: Number,
     default: 0
@@ -330,33 +347,86 @@ productSchema.virtual('discountedPrice').get(function() {
 // Index for better query performance
 productSchema.index({ title: 'text', description: 'text' });
 productSchema.index({ vendor: 1 });
+productSchema.index({ 'promotion.campaign': 1 }, { sparse: true });
 productSchema.index({ category: 1 });
 productSchema.index({ mainCategory: 1 });
 productSchema.index({ subCategory: 1 });
 productSchema.index({ isActive: 1, isVisible: 1 });
 productSchema.index({ createdAt: -1 });
 // SEO Indexes
-productSchema.index({ slug: 1 });
 productSchema.index({ seoKeywords: 1 });
 productSchema.index({ 'title': 'text', 'description': 'text', 'metaTitle': 'text', 'metaDescription': 'text' });
 // Wholesale Index
 productSchema.index({ wholesaleAvailable: 1, isActive: 1 });
 
 // Update timestamp on save
-productSchema.pre('save', function(next) {
+productSchema.pre('save', function() {
   this.updatedAt = Date.now();
-  next();
+});
+
+/*
+ * Price edits while a discount campaign applies. Edit forms show the sale
+ * price; sending it back unchanged must not make it the regular price, and a
+ * new price is the new regular price with the campaign discount kept on top.
+ */
+const { promotedFields } = require('../utils/promotionMath');
+const samePrice = (a, b) => a !== undefined && a !== null && a !== '' && Math.abs(Number(a) - Number(b)) < 0.005;
+
+const resolvePromotedEdit = (current, incoming) => {
+  const promo = current?.promotion;
+  if (!promo?.campaign) return null;
+  const has = (k) => incoming[k] !== undefined;
+  if (!has('price') && !has('originalPrice')) return null;
+  const base = { price: promo.basePrice, originalPrice: promo.baseOriginalPrice };
+  if (has('price') && !samePrice(incoming.price, current.price)) base.price = Number(incoming.price);
+  if (has('originalPrice') && !samePrice(incoming.originalPrice, current.originalPrice)) base.originalPrice = incoming.originalPrice === null || incoming.originalPrice === '' ? null : Number(incoming.originalPrice);
+  return {
+    ...promotedFields(base, promo),
+    'promotion.basePrice': base.price,
+    'promotion.baseOriginalPrice': base.originalPrice,
+  };
+};
+
+const guardQueryPriceEdit = async function () {
+  const update = this.getUpdate() || {};
+  // Fields may be top-level or under $set (other hooks add $set.updatedAt)
+  const set = update.$set || {};
+  const read = (k) => (set[k] !== undefined ? set[k] : update[k]);
+  const incoming = { price: read('price'), originalPrice: read('originalPrice') };
+  if (incoming.price === undefined && incoming.originalPrice === undefined) return;
+  const current = await this.model.findOne(this.getQuery()).select('price originalPrice promotion').lean();
+  const fields = resolvePromotedEdit(current, incoming);
+  if (!fields) return;
+  for (const k of ['price', 'originalPrice', 'discount']) { delete update[k]; delete set[k]; }
+  update.$set = { ...set, ...fields };
+  this.setUpdate(update);
+};
+productSchema.pre('findOneAndUpdate', guardQueryPriceEdit);
+productSchema.pre('updateOne', guardQueryPriceEdit);
+
+productSchema.pre('save', function() {
+  if (this.isNew || !this.promotion?.campaign || !(this.isModified('price') || this.isModified('originalPrice'))) return;
+  // What is stored while the campaign applies follows from the base prices
+  const shown = promotedFields({ price: this.promotion.basePrice, originalPrice: this.promotion.baseOriginalPrice }, this.promotion);
+  const current = { price: shown.price, originalPrice: shown.originalPrice, promotion: this.promotion };
+  const fields = resolvePromotedEdit(current, { price: this.isModified('price') ? this.price : undefined, originalPrice: this.isModified('originalPrice') ? this.originalPrice : undefined });
+  if (!fields) return;
+  this.price = fields.price;
+  this.originalPrice = fields.originalPrice;
+  this.discount = fields.discount;
+  this.promotion.basePrice = fields['promotion.basePrice'];
+  this.promotion.baseOriginalPrice = fields['promotion.baseOriginalPrice'];
 });
 
 // Auto-generate slug from title if not provided
-productSchema.pre('save', async function(next) {
+productSchema.pre('save', async function() {
   if (this.isNew || this.isModified('title')) {
     if (!this.slug) {
       const { generateUniqueSlug } = require('../utils/seoUtils');
       try {
         this.slug = await generateUniqueSlug(this.title, this.constructor, this._id);
       } catch (error) {
-        return next(error);
+        throw error;
       }
     }
   }
@@ -385,7 +455,6 @@ productSchema.pre('save', async function(next) {
     }
   }
   
-  next();
 });
 
 module.exports = mongoose.model('Product', productSchema);

@@ -180,6 +180,8 @@ const updateOrderStatus = async (req, res) => {
         await Order.findByIdAndUpdate(linkedOrder._id, {
           status,
           lastStatusUpdate: new Date(),
+          // Starts the 30-day return window on the customer's order
+          ...(status === 'delivered' ? { deliveredAt: updateData.deliveredAt } : {}),
           $push: {
             statusHistory: {
               status,

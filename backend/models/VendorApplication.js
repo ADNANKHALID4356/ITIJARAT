@@ -262,13 +262,12 @@ const vendorApplicationSchema = new mongoose.Schema({
 });
 
 // Generate unique application ID before saving
-vendorApplicationSchema.pre('save', function(next) {
+vendorApplicationSchema.pre('save', function() {
   if (!this.applicationId) {
     const timestamp = Date.now().toString();
     const random = Math.random().toString(36).substr(2, 5).toUpperCase();
     this.applicationId = `VA${timestamp.slice(-6)}${random}`;
   }
-  next();
 });
 
 // Virtual for full contact name

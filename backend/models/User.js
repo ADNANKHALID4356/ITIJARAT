@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { MIN_PASSWORD_LENGTH, PASSWORD_RULE } = require('../utils/passwordPolicy');
 const bcrypt = require('bcryptjs');
 
 const userSchema = new mongoose.Schema({
@@ -19,7 +20,7 @@ const userSchema = new mongoose.Schema({
   password: { 
     type: String, 
     required: [true, 'Password is required'],
-    minlength: [6, 'Password must be at least 6 characters']
+    minlength: [MIN_PASSWORD_LENGTH, PASSWORD_RULE]
   },
   role: { 
     type: String, 
@@ -49,6 +50,14 @@ const userSchema = new mongoose.Schema({
   lastLogin: {
     type: Date,
     default: null
+  },
+  // Sign-in protection (routes/adminAuth.js): failed attempts, temporary lock, emailed code
+  failedLoginCount: { type: Number, default: 0, select: false },
+  lockedUntil: { type: Date, default: null, select: false },
+  loginCode: {
+    type: new mongoose.Schema({ codeHash: String, expiresAt: Date, attempts: { type: Number, default: 0 } }, { _id: false }),
+    default: undefined,
+    select: false
   },
   emailVerified: {
     type: Boolean,
@@ -86,15 +95,14 @@ userSchema.virtual('totalSpent').get(function() {
 });
 
 // Pre-save middleware to hash password
-userSchema.pre('save', async function(next) {
-  if (!this.isModified('password')) return next();
+userSchema.pre('save', async function() {
+  if (!this.isModified('password')) return;
   
   try {
     const salt = await bcrypt.genSalt(12);
     this.password = await bcrypt.hash(this.password, salt);
-    next();
   } catch (error) {
-    next(error);
+    throw error;
   }
 });
 

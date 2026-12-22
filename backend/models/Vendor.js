@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { MIN_PASSWORD_LENGTH, PASSWORD_RULE } = require('../utils/passwordPolicy');
 const bcrypt = require('bcryptjs');
 
 const vendorSchema = new mongoose.Schema({
@@ -14,7 +15,7 @@ const vendorSchema = new mongoose.Schema({
   password: { 
     type: String, 
     required: [true, 'Password is required'],
-    minlength: [6, 'Password must be at least 6 characters']
+    minlength: [MIN_PASSWORD_LENGTH, PASSWORD_RULE]
   },
   
   // Temporary password for admin view (cleared after first login)
@@ -294,15 +295,14 @@ vendorSchema.virtual('accountStatus').get(function() {
 });
 
 // Pre-save middleware to hash password
-vendorSchema.pre('save', async function(next) {
-  if (!this.isModified('password')) return next();
+vendorSchema.pre('save', async function() {
+  if (!this.isModified('password')) return;
   
   try {
     const salt = await bcrypt.genSalt(12);
     this.password = await bcrypt.hash(this.password, salt);
-    next();
   } catch (error) {
-    next(error);
+    throw error;
   }
 });
 

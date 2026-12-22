@@ -1,73 +1,22 @@
 const express = require('express');
 const router = express.Router();
 const HomepageBanner = require('../models/HomepageBanner');
+const HeroCard = require('../models/HeroCard');
 const HomepageCategory = require('../models/HomepageCategory');
 const HomepageStaticCategory = require('../models/HomepageStaticCategory');
 const PremiumProducts = require('../models/PremiumProducts');
 const FeaturedProducts = require('../models/FeaturedProducts');
 const Product = require('../models/Product');
+const Review = require('../models/Review');
 const cacheService = require('../services/cacheService');
-const path = require('path');
-const fs = require('fs');
+const { getBestSellers } = require('../services/bestSellers');
+const { CARD_FIELDS, PUBLIC_PRODUCT, getOptimizedImagePaths, withCardImage } = require('../services/productCards');
 
 // Cache duration: 1 hour for homepage data (changes infrequently)
 const HOMEPAGE_CACHE_TTL = 3600;
 
-// Helper function to get optimized image variants
-const getOptimizedImagePaths = (originalPath) => {
-  if (!originalPath) return null;
-  
-  const ext = path.extname(originalPath);
-  const basePathWithoutExt = originalPath.replace(ext, '');
-  
-  // Convert /uploads/products/image.jpg to absolute path
-  const uploadsDir = path.join(__dirname, '..', 'uploads');
-  const relativeBase = basePathWithoutExt.startsWith('/uploads/') 
-    ? basePathWithoutExt.replace('/uploads/', '')
-    : basePathWithoutExt;
-  const absoluteBase = path.join(uploadsDir, relativeBase);
-  
-  // Check which variants actually exist
-  const checkFileExists = (filePath) => {
-    try {
-      return fs.existsSync(filePath);
-    } catch {
-      return false;
-    }
-  };
-  
-  const result = {
-    original: originalPath,
-    webp: {},
-    avif: {}
-  };
-  
-  // Check WebP variants
-  const webpSizes = ['300w', '600w', '1200w', 'full'];
-  webpSizes.forEach(size => {
-    const suffix = size === 'full' ? '.webp' : `-${size}.webp`;
-    const absolutePath = `${absoluteBase}${suffix}`;
-    const relativePath = `${basePathWithoutExt}${suffix}`;
-    
-    if (checkFileExists(absolutePath)) {
-      result.webp[size] = relativePath;
-    }
-  });
-  
-  // Check AVIF variants
-  const avifSizes = ['300w', '600w', '1200w', 'full'];
-  avifSizes.forEach(size => {
-    const suffix = size === 'full' ? '.avif' : `-${size}.avif`;
-    const absolutePath = `${absoluteBase}${suffix}`;
-    const relativePath = `${basePathWithoutExt}${suffix}`;
-    
-    if (checkFileExists(absolutePath)) {
-      result.avif[size] = relativePath;
-    }
-  });
-  
-  return result;
-};
+const ROW_SIZE = 12;
+const shorten = (text = '', max = 180) => (text.length <= max ? text : `${text.slice(0, max).replace(/\s+\S*$/, '')}…`);
 
 /**
  * GET /api/homepage/all-data
@@ -105,7 +54,10 @@ router.get('/all-data', cacheService.middleware(HOMEPAGE_CACHE_TTL), async (req,
       staticCategories,
       premiumProducts,
       featuredProducts,
-      newArrivals
+      newArrivals,
+      heroCards,
+      bestSellers,
+      reviews
     ] = await Promise.all([
       // 1. Hero Banner Slides
       HomepageBanner.findOne()
@@ -126,7 +78,8 @@ router.get('/all-data', cacheService.middleware(HOMEPAGE_CACHE_TTL), async (req,
         .populate('category', 'name slug')
         .populate({
           path: 'selectedProducts',
-          select: 'title price image images discount rating slug stock'
+          match: PUBLIC_PRODUCT,
+          select: CARD_FIELDS
         })
         .sort({ displayOrder: 1 })
         .limit(4)
@@ -137,7 +90,8 @@ router.get('/all-data', cacheService.middleware(HOMEPAGE_CACHE_TTL), async (req,
         .select('products')
         .populate({
           path: 'products',
-          select: 'title price image discount rating slug' // Phase 5: Removed stock, description, vendor, images
+          match: PUBLIC_PRODUCT,
+          select: CARD_FIELDS
         })
         .lean(),
 
@@ -146,55 +100,60 @@ router.get('/all-data', cacheService.middleware(HOMEPAGE_CACHE_TTL), async (req,
         .select('products layoutConfig')
         .populate({
           path: 'products',
-          select: 'title price image discount rating slug stock' // Include stock for out-of-stock bento indicator
+          match: PUBLIC_PRODUCT,
+          select: `${CARD_FIELDS} description`
         })
         .lean(),
 
       // 6. New Arrivals (Latest 20 products) - Phase 5: Reduced to 12 for faster load
       // Include products with approvalStatus 'approved' OR undefined (for legacy products)
-      Product.find({ 
-        $or: [
-          { approvalStatus: 'approved' },
-          { approvalStatus: { $exists: false } },
-          { approvalStatus: undefined }
-        ]
-      })
-        .select('title price image discount rating slug') // Phase 5: Minimal fields
+      Product.find(PUBLIC_PRODUCT)
+        .select(CARD_FIELDS)
         .sort({ createdAt: -1 })
         .limit(12) // Phase 5: Reduced from 20 to 12
+        .lean(),
+
+      // 7. Hero cards (3:4 card carousel at the top of the page)
+      HeroCard.find({ isActive: true })
+        .select('heading image link')
+        .sort({ displayOrder: 1, createdAt: 1 })
+        .limit(20)
+        .lean(),
+
+      // 8. Best sellers: real sales, plus the admin's picks
+      getBestSellers({ limit: ROW_SIZE, select: CARD_FIELDS, filter: PUBLIC_PRODUCT }),
+
+      // 9. Latest approved reviews, whatever their rating
+      Review.find({ status: 'approved' })
+        .select('authorName rating title comment verifiedPurchase createdAt product')
+        .populate({ path: 'product', match: PUBLIC_PRODUCT, select: 'title slug image' })
+        .sort({ createdAt: -1 })
+        .limit(ROW_SIZE)
         .lean()
     ]);
+
+    // Category rows show the admin's picks first, then fill up from the same
+    // category so a row never ends half empty.
+    const sectionIds = staticCategories.map((s) => s.category?._id).filter(Boolean);
+    const fillers = sectionIds.length
+      ? await Product.find({ ...PUBLIC_PRODUCT, category: { $in: sectionIds } })
+        .select(`${CARD_FIELDS} category`)
+        .sort({ rating: -1, createdAt: -1 })
+        .limit(200)
+        .lean()
+      : [];
+    const fillSection = (section) => {
+      const picks = (section.selectedProducts || []).filter(Boolean);
+      const seen = new Set(picks.map((p) => String(p._id)));
+      const id = String(section.category?._id);
+      const extra = fillers.filter((p) => !seen.has(String(p._id)) && (p.category || []).some((c) => String(c) === id));
+      return [...picks, ...extra].slice(0, ROW_SIZE).map(({ category, ...p }) => p);
+    };
 
     const queryTime = Date.now() - startTime;
     console.log(`✅ All homepage queries completed in ${queryTime}ms`);
 
-    // Helper function to add image paths to products
-    const addImagePaths = (product) => {
-      if (!product) return null;
-      
-      const addUploadPrefix = (imagePath) => {
-        if (!imagePath) return null;
-        if (imagePath.startsWith('/uploads/')) return imagePath;
-        if (imagePath.startsWith('uploads/')) return `/${imagePath}`;
-        return `/uploads/products/${imagePath}`;
-      };
-      
-      const mainImagePath = addUploadPrefix(product.image);
-      const optimizedMainImage = getOptimizedImagePaths(mainImagePath);
-      
-      const optimizedImages = (product.images || []).map(img => {
-        const imgPath = addUploadPrefix(img);
-        return getOptimizedImagePaths(imgPath);
-      });
-      
-      return {
-        ...product,
-        image: mainImagePath,
-        images: (product.images || []).map(img => addUploadPrefix(img)),
-        optimizedImage: optimizedMainImage,
-        optimizedImages: optimizedImages
-      };
-    };
+    const addImagePaths = (product) => (product ? withCardImage(product) : null);
 
     // Helper function to add image prefix (banner/category images)
     const addBannerImagePath = (imagePath) => {
@@ -244,6 +203,14 @@ router.get('/all-data', cacheService.middleware(HOMEPAGE_CACHE_TTL), async (req,
 
     // Construct optimized response
     const responseData = {
+      heroCards: (heroCards || []).map(card => ({
+        _id: card._id,
+        heading: card.heading,
+        link: card.link || '',
+        image: card.image,
+        optimizedImage: getOptimizedImagePaths(card.image)
+      })),
+
       // Banner slides (active only, sorted by order)
       banners: (bannerData?.slides || [])
         .filter(slide => slide.isActive !== false)
@@ -285,14 +252,18 @@ router.get('/all-data', cacheService.middleware(HOMEPAGE_CACHE_TTL), async (req,
       staticCategories: staticCategories.map(section => ({
         _id: section._id,
         category: section.category,
-        selectedProducts: (section.selectedProducts || []).map(addImagePaths),
+        selectedProducts: fillSection(section).map(addImagePaths),
         displayOrder: section.displayOrder
       })),
 
+      // Reviews of products that are still on sale
+      reviews: reviews.filter((r) => r.product).map((r) => ({ ...r, product: addImagePaths(r.product) })),
+
       // Special products
       specialProducts: {
-        // Reverse arrays so newest products appear first
-        premium: premiumProducts?.products ? [...premiumProducts.products].reverse().map(addImagePaths) : [],
+        // In the order arranged in the admin panel
+        premium: (premiumProducts?.products || []).filter(Boolean).map(addImagePaths),
+        bestSellers: bestSellers.map(addImagePaths),
         featured: (() => {
           if (!featuredProducts?.products || featuredProducts.products.length === 0) return [];
           const layoutMap = new Map();
@@ -303,7 +274,8 @@ router.get('/all-data', cacheService.middleware(HOMEPAGE_CACHE_TTL), async (req,
               }
             });
           }
-          const valid = featuredProducts.products.filter(p => p && p._id);
+          // The large featured product shows a short summary
+          const valid = featuredProducts.products.filter(p => p && p._id).map(({ description, ...p }) => ({ ...p, summary: shorten(description) }));
           if (layoutMap.size > 0) {
             valid.sort((a, b) => {
               const orderA = layoutMap.get(a._id.toString())?.order ?? 999;

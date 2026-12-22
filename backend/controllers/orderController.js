@@ -7,27 +7,22 @@ const CommissionService = require('../services/CommissionService');
 const OrderStatusCalculator = require('../utils/orderStatusCalculator');
 const { resolveOrderStatus, getCustomerOrder, mapStatusForFrontend } = require('../utils/orderStatusResolver');
 const mongoose = require('mongoose');
-const nodemailer = require('nodemailer');
+const { newOrderNumber, checkOrderAccess, denyOrder, publicOrder } = require('../services/orderAccess');
+const { getCheckoutSettings, cashOnDeliveryRefusal, advancePaymentRefusal } = require('../services/checkoutSettings');
+
+// The ways a shopper can pay at checkout
+const PAYMENT_METHODS = ['advance_payment', 'cash_on_delivery'];
 
 // Email configuration
-const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  auth: {
-    user: process.env.EMAIL_USER || 'internationaltijarat.com@gmail.com',
-    pass: process.env.EMAIL_PASS || 'ehzq rwnf qjdd rfbs'
-  }
-});
+// Email goes through the shared email service (simulated when EMAIL_USER/EMAIL_PASS are not set)
+const { emailService } = require('../services/emailService');
+const transporter = { sendMail: (options) => emailService.send(options) };
 
 const sendEmail = async (to, subject, text) => {
   try {
-    await transporter.sendMail({
-      from: process.env.EMAIL_USER || 'internationaltijarat.com@gmail.com',
-      to,
-      subject,
-      text
-    });
+    await transporter.sendMail({ to, subject, text });
   } catch (error) {
-    console.error('Email sending failed:', error);
+    console.error('Email sending failed:', error.message);
   }
 };
 
@@ -64,11 +59,6 @@ const createOrder = async (req, res) => {
       shippingInfo,
       paymentInfo,
       paymentMethod,
-      totalAmount,
-      totals,
-      discountAmount = 0,
-      taxAmount = 0,
-      shippingCost = 0,
       notes,
       // Advance Payment Fields
       selectedPaymentAccount,
@@ -88,6 +78,10 @@ const createOrder = async (req, res) => {
         success: false,
         message: 'Customer information is required'
       });
+    }
+
+    if (!items.every((item) => Number.isInteger(Number(item.quantity)) && Number(item.quantity) >= 1)) {
+      return res.status(400).json({ success: false, message: 'Invalid item quantity' });
     }
 
     // CHECK STOCK AVAILABILITY FIRST
@@ -160,6 +154,21 @@ const createOrder = async (req, res) => {
       freeShippingApplied: calculatedTotal >= 10000
     });
 
+    // PAYMENT METHOD: only the ways the shop offers right now
+    const requestedPaymentMethod = paymentInfo?.method || paymentMethod;
+    if (!PAYMENT_METHODS.includes(requestedPaymentMethod)) {
+      return res.status(400).json({ success: false, message: 'Choose a payment method' });
+    }
+    const checkoutSettings = await getCheckoutSettings();
+    if (requestedPaymentMethod === 'cash_on_delivery') {
+      const refusal = cashOnDeliveryRefusal(checkoutSettings, calculatedTotal + calculatedShippingCost, (shippingInfo || shippingAddress)?.country);
+      if (refusal) return res.status(400).json({ success: false, code: 'COD_UNAVAILABLE', message: refusal });
+    } else {
+      const refusal = advancePaymentRefusal(checkoutSettings);
+      if (refusal) return res.status(400).json({ success: false, code: 'PAYMENT_METHOD_UNAVAILABLE', message: refusal });
+      if (!req.file) return res.status(400).json({ success: false, message: 'Attach your payment receipt' });
+    }
+
     // CATEGORIZE ORDER TYPE
     const adminItems = orderItems.filter(item => !item.vendor);
     const vendorItems = orderItems.filter(item => item.vendor);
@@ -179,10 +188,8 @@ const createOrder = async (req, res) => {
     // Create order with enhanced item tracking
     const enhancedOrderItems = OrderStatusCalculator.initializeItemStatuses(orderItems);
     
-    // Extract payment method from paymentInfo or direct field
-    const finalPaymentMethod = paymentInfo?.method || paymentMethod;
+    const finalPaymentMethod = requestedPaymentMethod;
     const finalShippingInfo = shippingInfo || shippingAddress;
-    const finalTotals = totals || { total: totalAmount };
 
     const order = new Order({
       orderNumber: generateOrderNumber(),
@@ -190,24 +197,29 @@ const createOrder = async (req, res) => {
       name: customerInfo.name,
       email: customerInfo.email,
       phone: customerInfo.phone,
-      address: finalShippingInfo?.street || finalShippingInfo?.address || customerInfo.address,
+      // The order has no separate fields for these, so they go in the address the admin sees.
+      address: [
+        finalShippingInfo?.street || finalShippingInfo?.address || customerInfo.address,
+        [finalShippingInfo?.state, finalShippingInfo?.zipCode].filter(Boolean).join(' '),
+        finalShippingInfo?.country
+      ].filter(Boolean).join(', '),
       city: finalShippingInfo?.city || customerInfo.city,
       cart: enhancedOrderItems, // Use enhanced items with status tracking
       paymentMethod: finalPaymentMethod,
       status: 'placed', // Changed from 'Pending' to match new status system
       orderStatus: 'placed', // New optimized status field
-      paymentProof: req.file && finalPaymentMethod !== 'advance_payment' ? req.file.path : undefined,
       
       // Advance Payment Fields
-      selectedPaymentAccount: paymentInfo?.selectedPaymentAccount || selectedPaymentAccount || null,
+      selectedPaymentAccount: finalPaymentMethod === 'advance_payment' ? (paymentInfo?.selectedPaymentAccount || selectedPaymentAccount || null) : null,
       paymentReceipt: (finalPaymentMethod === 'advance_payment' && req.file) ? req.file.path : null,
-      advancePaymentAmount: paymentInfo?.advancePaymentAmount || advancePaymentAmount || 0,
-      paymentVerified: paymentInfo?.paymentVerified || false,
+      advancePaymentAmount: finalPaymentMethod === 'advance_payment' ? (paymentInfo?.advancePaymentAmount || advancePaymentAmount || 0) : 0,
+      paymentVerified: false, // only an admin can verify a payment, never the request
       
       // NEW MULTI-VENDOR FIELDS
       orderType: orderType,
       shippingCost: calculatedShippingCost, // Store calculated shipping cost
-      totalAmount: finalTotals.total || (calculatedTotal + taxAmount + calculatedShippingCost - discountAmount),
+      // Always our own calculation: totals in the request can be edited.
+      totalAmount: calculatedTotal + calculatedShippingCost,
       paymentStatus: finalPaymentMethod === 'advance_payment' ? 'pending_verification' : 'pending',
       adminNotes: notes,
       completionDetails: {
@@ -218,15 +230,6 @@ const createOrder = async (req, res) => {
     });
 
     await order.save();
-
-    // Send order confirmation email
-    try {
-      const { emailService } = require('../services/emailService');
-      await emailService.sendOrderConfirmation(order.email, order);
-    } catch (emailError) {
-      console.error('Failed to send order confirmation email:', emailError);
-      // Don't fail the order creation if email fails
-    }
 
     // RESERVE STOCK using StockManager
     const stockReservation = await StockManager.reserveStock(items, order._id);
@@ -241,6 +244,14 @@ const createOrder = async (req, res) => {
     }
 
     console.log(`✅ Order ${order.orderNumber} created and stock reserved`);
+
+    // Confirmation email only once the order is certain (stock reserved)
+    try {
+      const { emailService } = require('../services/emailService');
+      await emailService.sendOrderConfirmation(order.email, order);
+    } catch (emailError) {
+      console.error('Failed to send order confirmation email:', emailError.message);
+    }
 
     // AUTO-SPLIT ORDER INTO SUB-ORDERS AT CHECKOUT
     // ONLY split mixed orders according to requirements
@@ -335,12 +346,7 @@ const createOrder = async (req, res) => {
       });
     }
 
-    // Send confirmation email to customer
-    await sendEmail(
-      order.email,
-      'Order Confirmation',
-      `Dear ${order.name}, your order #${order.orderNumber} has been received and is being processed.`
-    );
+    // (The customer's confirmation email was sent above, after the stock reservation.)
 
     // Send notification emails to vendors for their products
     const vendorNotifications = new Map();
@@ -360,7 +366,8 @@ const createOrder = async (req, res) => {
       }
     }
 
-    // Send email to each vendor
+    // Email each vendor in the background: the customer should not wait for mail servers
+    const notifyVendors = async () => {
     for (const [vendorId, vendorItems] of vendorNotifications) {
       try {
         const vendor = await Vendor.findById(vendorId);
@@ -391,6 +398,8 @@ International Tijarat Team`
         console.error(`Failed to send vendor notification to ${vendorId}:`, emailError);
       }
     }
+    };
+    notifyVendors().catch((err) => console.error('Vendor notifications failed:', err.message));
 
     // Populate order details for response
     const populatedOrder = await Order.findById(order._id)
@@ -414,7 +423,9 @@ International Tijarat Team`
     res.status(201).json({
       success: true,
       message: 'Order created successfully',
-      order: populatedOrder
+      order: publicOrder(populatedOrder),
+      // Private key for reopening this order without an account; shown only once
+      accessKey: order.$locals.accessKey
     });
   } catch (error) {
     // Clear the timeout on error too
@@ -435,444 +446,6 @@ International Tijarat Team`
       message: 'Failed to create order',
       error: error.message,
       errorCode: 'ORDER_CREATION_FAILED'
-    });
-  }
-};
-
-// Legacy addOrder function for compatibility
-const addOrder = async (req, res) => {
-  try {
-    console.log('📦 Creating new order...');
-    console.log('Request body:', JSON.stringify(req.body, null, 2));
-    
-    // Handle both old and new data formats
-    let name, email, phone, address, city, paymentMethod, cart;
-    
-    // Check if it's the new format (with customerInfo, shippingInfo, etc.)
-    if (req.body.customerInfo && req.body.shippingInfo) {
-      console.log('📋 Processing new data format...');
-      name = req.body.customerInfo.name;
-      email = req.body.customerInfo.email;
-      phone = req.body.customerInfo.phone;
-      address = req.body.shippingInfo.street;
-      city = req.body.shippingInfo.city;
-      paymentMethod = req.body.paymentInfo.method;
-      cart = req.body.items; // items array from new format
-    } else {
-      console.log('📋 Processing legacy data format...');
-      // Legacy format
-      ({ name, email, phone, address, city, paymentMethod } = req.body);
-      cart = typeof req.body.cart === 'string' ? JSON.parse(req.body.cart) : req.body.cart;
-    }
-
-    console.log('🔍 Parsed data:', { name, email, phone, address, city, paymentMethod, cartLength: cart?.length });
-
-    if (!name || !email || !phone || !address || !city || !paymentMethod || !cart?.length) {
-      console.log('❌ Missing required fields');
-      return res.status(400).json({ 
-        success: false,
-        message: 'Missing required fields',
-        received: { name: !!name, email: !!email, phone: !!phone, address: !!address, city: !!city, paymentMethod: !!paymentMethod, cartLength: cart?.length }
-      });
-    }
-
-    // Map cart items to include productId (handle both formats)
-    const cartItems = [];
-    let calculatedTotal = 0;
-    
-    for (const item of cart) {
-      // Find the actual product to get vendor info and calculate commission
-      let product = null;
-      const productId = item.productId || item.id || item._id;
-      
-      if (productId) {
-        try {
-          product = await Product.findById(productId).populate('vendor', 'businessName email');
-        } catch (productError) {
-          console.warn(`Could not find product ${productId}:`, productError);
-        }
-      }
-      
-      const itemTotal = item.price * item.quantity;
-      calculatedTotal += itemTotal;
-      
-      cartItems.push({
-        productId: productId,
-        product: productId,
-        vendor: product?.vendor ? product.vendor._id : null, // Add vendor reference
-        title: item.name || item.title,
-        price: item.price,
-        quantity: item.quantity,
-        itemTotal: itemTotal,
-        image: item.image,
-        mainCategory: item.mainCategory,
-        subCategory: item.subCategory,
-        status: 'placed', // Changed from 'pending' to match enum
-        commissionAmount: 0 // Commission will be calculated when admin forwards to vendors
-      });
-    }
-
-    // CATEGORIZE ORDER TYPE
-    const adminItems = cartItems.filter(item => !item.vendor);
-    const vendorItems = cartItems.filter(item => item.vendor);
-    
-    let orderType;
-    if (adminItems.length > 0 && vendorItems.length > 0) {
-      orderType = 'mixed';
-    } else if (vendorItems.length > 0) {
-      orderType = 'vendor_only';
-    } else {
-      orderType = 'admin_only';
-    }
-
-    console.log(`🏷️ Order categorized as: ${orderType}`);
-    console.log(`📊 Admin items: ${adminItems.length}, Vendor items: ${vendorItems.length}`);
-
-    console.log('🛒 Cart items:', cartItems);
-
-    // Map payment method to backend format
-    let mappedPaymentMethod = paymentMethod;
-    if (paymentMethod === 'cash') mappedPaymentMethod = 'cash_on_delivery';
-    else if (paymentMethod === 'bank') mappedPaymentMethod = 'Bank Transfer';
-    else if (paymentMethod === 'jazzcash') mappedPaymentMethod = 'JazzCash';
-    else if (paymentMethod === 'easypaisa') mappedPaymentMethod = 'EasyPaisa';
-
-    // Create order with enhanced item tracking
-    const enhancedCartItems = OrderStatusCalculator.initializeItemStatuses(cartItems);
-
-    const order = new Order({
-      orderNumber: generateOrderNumber(),
-      name,
-      email,
-      phone,
-      address,
-      city,
-      paymentMethod: mappedPaymentMethod,
-      cart: enhancedCartItems, // Use enhanced items with status tracking
-      status: 'placed', // Changed from 'Pending' to match new status system
-      orderStatus: 'placed', // New optimized status field
-      paymentProof: req.file ? req.file.path : undefined,
-      // NEW MULTI-VENDOR FIELDS
-      orderType: orderType,
-      totalAmount: calculatedTotal,
-      paymentStatus: 'pending',
-      completionDetails: {
-        adminCompleted: adminItems.length === 0, // Auto-complete if no admin items
-        vendorCompletions: new Map()
-      },
-      vendorOrders: [] // Will be populated when orders are forwarded
-    });
-
-    console.log('💾 Saving order to database...');
-    const savedOrder = await order.save();
-    console.log('✅ Order saved successfully:', savedOrder._id);
-    
-    // RESERVE STOCK using StockManager
-    console.log('📦 Reserving stock for order items...');
-    const stockItems = cartItems.map(item => ({
-      productId: item.productId,
-      quantity: item.quantity
-    }));
-    
-    console.log('📋 Stock items to reserve:', JSON.stringify(stockItems, null, 2));
-    
-    const stockReservation = await StockManager.reserveStock(stockItems, savedOrder._id);
-    if (!stockReservation.success) {
-      console.log('❌ Stock reservation failed, deleting order');
-      console.log('❌ Stock reservation error:', stockReservation);
-      // If stock reservation fails, delete the order
-      await Order.findByIdAndDelete(savedOrder._id);
-      return res.status(400).json({
-        success: false,
-        message: 'Failed to reserve stock',
-        error: stockReservation.error,
-        details: stockReservation.details
-      });
-    }
-    
-    console.log('✅ Stock reserved successfully for order:', savedOrder._id);
-    
-    // AUTO-SPLIT ORDER INTO SUB-ORDERS FOR LEGACY PATH (Path 2)
-    // ONLY split mixed orders - vendor_only and admin_only should remain as single orders
-    let legacySubOrdersCreated = [];
-    
-    if (orderType === 'mixed') {
-      console.log('🔄 Creating vendor sub-orders for mixed order splitting...');
-      
-      // Group vendor items by vendor
-      const vendorGroups = {};
-      vendorItems.forEach(item => {
-        const vendorId = item.vendor.toString();
-        if (!vendorGroups[vendorId]) {
-          vendorGroups[vendorId] = [];
-        }
-        vendorGroups[vendorId].push(item);
-      });
-
-      // Create vendor sub-orders for each vendor
-      for (const [vendorId, items] of Object.entries(vendorGroups)) {
-        try {
-          const vendorOrderTotal = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-          
-          const vendorSubOrder = new Order({
-            orderNumber: `${savedOrder.orderNumber}-V${vendorId.slice(-4)}`,
-            parentOrderId: savedOrder._id,
-            name: savedOrder.name,
-            email: savedOrder.email,
-            phone: savedOrder.phone,
-            address: savedOrder.address,
-            city: savedOrder.city,
-            cart: items,
-            paymentMethod: savedOrder.paymentMethod,
-            status: 'placed',
-            orderStatus: 'placed',
-            orderType: 'vendor_only',
-            partialOrderType: 'vendor_part',
-            totalAmount: vendorOrderTotal,
-            paymentStatus: 'pending',
-            vendor: vendorId,
-            isSubOrder: true,
-            commissionAmount: 0
-          });
-
-          await vendorSubOrder.save();
-          legacySubOrdersCreated.push(vendorSubOrder._id);
-          
-          console.log(`✅ Vendor sub-order ${vendorSubOrder.orderNumber} created for vendor ${vendorId}`);
-        } catch (vendorOrderError) {
-          console.error(`❌ Failed to create vendor sub-order for vendor ${vendorId}:`, vendorOrderError);
-        }
-      }
-    }
-
-    // Create admin sub-order ONLY for mixed orders that have admin items
-    // For admin_only and vendor_only orders, all items should remain in the main order without splitting
-    if (adminItems.length > 0 && orderType === 'mixed') {
-      console.log('🏢 Creating admin sub-order for mixed order splitting...');
-      
-      try {
-        const adminOrderTotal = adminItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-        
-        const adminSubOrder = new Order({
-          orderNumber: `${savedOrder.orderNumber}-A`,
-          parentOrderId: savedOrder._id,
-          name: savedOrder.name,
-          email: savedOrder.email,
-          phone: savedOrder.phone,
-          address: savedOrder.address,
-          city: savedOrder.city,
-          cart: adminItems,
-          paymentMethod: savedOrder.paymentMethod,
-          status: 'placed',
-          orderStatus: 'placed',
-          orderType: 'admin_only',
-          partialOrderType: 'admin_part',
-          totalAmount: adminOrderTotal,
-          paymentStatus: 'pending',
-          isSubOrder: true
-        });
-
-        await adminSubOrder.save();
-        legacySubOrdersCreated.push(adminSubOrder._id);
-        
-        console.log(`✅ Admin sub-order ${adminSubOrder.orderNumber} created`);
-      } catch (adminOrderError) {
-        console.error(`❌ Failed to create admin sub-order:`, adminOrderError);
-      }
-    }
-
-    // Update main order with sub-order references
-    if (legacySubOrdersCreated.length > 0) {
-      await Order.findByIdAndUpdate(savedOrder._id, {
-        subOrders: legacySubOrdersCreated,
-        isParentOrder: true
-      });
-      console.log(`✅ Legacy path: Updated main order ${savedOrder.orderNumber} with ${legacySubOrdersCreated.length} sub-orders`);
-    }
-    
-    // DISABLED: Old vendor order creation logic (causing duplication)
-    /*
-    // CREATE VENDOR ORDERS FOR VENDOR/MIXED ORDERS
-    if (orderType === 'vendor_only' || orderType === 'mixed') {
-      try {
-        console.log('🏪 Creating vendor orders...');
-        const VendorOrder = require('../models/VendorOrder');
-        
-        // Group vendor items by vendor
-        const vendorGroups = {};
-        vendorItems.forEach(item => {
-          const vendorId = item.vendor.toString();
-          if (!vendorGroups[vendorId]) {
-            vendorGroups[vendorId] = {
-              vendor: item.vendor,
-              items: []
-            };
-          }
-          vendorGroups[vendorId].items.push(item);
-        });
-
-        console.log(`📊 Creating vendor orders for ${Object.keys(vendorGroups).length} vendors`);
-
-        // Create vendor order for each vendor
-        const vendorOrderPromises = Object.values(vendorGroups).map(async (group) => {
-          const vendorOrderNumber = `VO-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-          const groupTotal = group.items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-          const commissionAmount = 0; // Commission will be calculated when admin forwards to vendors
-          
-          // CREATE VENDORORDER (for vendor dashboard)
-          const vendorOrder = new VendorOrder({
-            orderNumber: vendorOrderNumber,
-            originalOrder: savedOrder._id,
-            parentOrderId: savedOrder._id, // Add required parentOrderId
-            vendor: group.vendor,
-            customer: { // Use 'customer' not 'customerInfo'
-              name,
-              email,
-              phone,
-              address,
-              city
-            },
-            items: group.items,
-            totalAmount: groupTotal,
-            status: 'placed', // Changed from 'pending'
-            commission: {
-              rate: 0, // Commission will be calculated when admin forwards
-              amount: 0
-            }
-          });
-          
-          const savedVendorOrder = await vendorOrder.save();
-          
-          // CREATE SEPARATE ORDER DOCUMENT (for admin interface)
-          // Fix status for vendor items (change 'pending' to 'placed')
-          const vendorItemsWithCorrectStatus = group.items.map(item => ({
-            ...item,
-            status: 'placed' // Fix the status to match enum
-          }));
-          
-          const vendorOrderForAdmin = new Order({
-            orderNumber: `ADM-${vendorOrderNumber}`, // Different prefix for admin view
-            name,
-            email,
-            phone,
-            address,
-            city,
-            paymentMethod: mappedPaymentMethod,
-            cart: vendorItemsWithCorrectStatus, // Use corrected vendor items
-            status: 'placed', // Changed from 'Pending'
-            orderStatus: 'placed',
-            orderType: 'vendor_only',
-            partialOrderType: 'vendor_part', // Mark as vendor part of mixed order
-            parentOrderId: savedOrder._id, // Link to parent mixed order
-            vendorOrderId: savedVendorOrder._id, // Link to VendorOrder
-            vendor: group.vendor, // Add vendor reference
-            totalAmount: groupTotal,
-            paymentStatus: 'pending',
-            isSplitOrder: false, // This is a part, not the parent
-            isPartialOrder: true, // This is part of a split order
-            splitFromMixedOrder: true
-          });
-          
-          const savedAdminVendorOrder = await vendorOrderForAdmin.save();
-          console.log(`✅ Created vendor order ${savedVendorOrder._id} and admin order ${savedAdminVendorOrder._id} for vendor ${group.vendor}`);
-          
-          return savedVendorOrder;
-        });
-
-        const createdVendorOrders = await Promise.all(vendorOrderPromises);
-        
-        // Update the main order with vendor order references
-        savedOrder.vendorOrders = createdVendorOrders.map(vo => vo._id);
-        await savedOrder.save();
-
-        console.log(`✅ Created ${createdVendorOrders.length} vendor orders for order ${savedOrder._id}`);
-      } catch (vendorOrderError) {
-        console.error('❌ Error creating vendor orders:', vendorOrderError);
-        // Continue - main order still created successfully
-      }
-    }
-
-    // STEP 1: CREATE ADMIN ORDER FOR MIXED ORDERS (Auto-split implementation)
-    if (orderType === 'mixed' && adminItems.length > 0) {
-      try {
-        console.log('🏢 Creating admin order for mixed order admin items...');
-        
-        const adminOrderNumber = `AO-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-        const adminTotal = adminItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-        
-        // Fix status for admin items (change 'pending' to 'placed')
-        const adminItemsWithCorrectStatus = adminItems.map(item => ({
-          ...item,
-          status: 'placed' // Fix the status to match enum
-        }));
-        
-        const adminOrder = new Order({
-          orderNumber: adminOrderNumber,
-          name,
-          email,
-          phone,
-          address,
-          city,
-          paymentMethod: mappedPaymentMethod,
-          cart: adminItemsWithCorrectStatus, // Use corrected admin items
-          status: 'placed', // Changed from 'Pending'
-          orderStatus: 'placed',
-          orderType: 'admin_only',
-          partialOrderType: 'admin_part', // Mark as admin part of mixed order
-          parentOrderId: savedOrder._id, // Link to parent mixed order
-          totalAmount: adminTotal,
-          paymentStatus: 'pending',
-          isSplitOrder: false, // This is a part, not the parent
-          isPartialOrder: true, // This is part of a split order
-          splitFromMixedOrder: true
-        });
-
-        const savedAdminOrder = await adminOrder.save();
-        console.log(`✅ Created admin order ${savedAdminOrder._id} for admin items in mixed order`);
-        console.log(`📊 Admin order total: $${adminTotal}, Items: ${adminItems.length}`);
-
-      } catch (adminOrderError) {
-        console.error('❌ Error creating admin order:', adminOrderError);
-        // Continue - main order still created successfully
-      }
-    }
-
-    // Mark parent order as split if we created both vendor and admin orders
-    if (orderType === 'mixed') {
-      try {
-        savedOrder.isSplitOrder = true;
-        savedOrder.orderSplitStatus = 'split_completed';
-        await savedOrder.save();
-        console.log(`✅ Marked parent order ${savedOrder._id} as split (mixed order auto-split completed)`);
-      } catch (splitMarkError) {
-        console.error('❌ Error marking order as split:', splitMarkError);
-      }
-    }
-    */
-    // END OF DISABLED DUPLICATE SECTION
-    
-    // Send confirmation email
-    try {
-      const { emailService } = require('../services/emailService');
-      await emailService.sendOrderConfirmation(email, savedOrder);
-      console.log('📧 Confirmation email sent');
-    } catch (emailError) {
-      console.log('⚠️ Email sending failed:', emailError.message);
-    }
-    
-    res.status(201).json({
-      success: true,
-      message: 'Order placed successfully',
-      order: savedOrder,
-      orderNumber: savedOrder._id
-    });
-  } catch (error) {
-    console.error('❌ Error creating order:', error);
-    console.error('❌ Error stack:', error.stack);
-    res.status(500).json({ 
-      success: false,
-      message: 'Failed to create order',
-      error: error.message 
     });
   }
 };
@@ -992,18 +565,21 @@ const getOrderById = async (req, res) => {
     let order;
 
     // First try to find by ObjectId if it's a valid ObjectId
-    if (mongoose.Types.ObjectId.isValid(identifier)) {
+    if (mongoose.Types.ObjectId.isValid(identifier) && /^[a-f0-9]{24}$/i.test(identifier)) {
       console.log('📋 Searching by ObjectId...');
-      order = await Order.findById(identifier);
+      order = await Order.findById(identifier).select('+accessKeyHash');
     }
     
     // If not found and the identifier looks like an order number, search by order number
     if (!order && (identifier.startsWith('ORD-') || identifier.length > 24)) {
       console.log('📋 Searching by order number...');
-      order = await Order.findOne({ orderNumber: identifier });
+      order = await Order.findOne({ orderNumber: String(identifier) }).select('+accessKeyHash');
     }
     
     console.log('📦 Order found:', !!order);
+
+    // Same answer for "no such order" and "not yours", so numbers cannot be probed
+    if (!(await checkOrderAccess(req, order)).allowed) return denyOrder(req, res);
 
     if (!order) {
       console.log('❌ Order not found with identifier:', identifier);
@@ -1015,9 +591,10 @@ const getOrderById = async (req, res) => {
 
     // Return the order with current status
     console.log('✅ Order retrieved successfully, status:', order.status);
+    res.set('Cache-Control', 'private, no-store');
     res.json({
       success: true,
-      order: order
+      order: publicOrder(order)
     });
   } catch (error) {
     console.error('❌ Error fetching order:', error);
@@ -1569,10 +1146,9 @@ const cancelUserOrder = async (req, res) => {
 };
 
 // Helper function to generate order number
+// Random part keeps numbers unguessable and unique even for orders in the same millisecond
 function generateOrderNumber() {
-  const timestamp = Date.now().toString();
-  const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-  return `ORD-${timestamp.slice(-6)}${random}`;
+  return newOrderNumber();
 }
 
 // @desc    Get detailed order information for customer tracking
@@ -1581,16 +1157,22 @@ function generateOrderNumber() {
 const getOrderDetails = async (req, res) => {
   try {
     const { id: orderId } = req.params;
-    const { email } = req.query; // Optional email verification for public access
+    if (!mongoose.Types.ObjectId.isValid(orderId)) return denyOrder(req, res);
     
     console.log(`🔍 [ORDER DETAILS] Getting order details for: ${orderId}`);
 
     // Find the order with populated data
     const order = await Order.findById(orderId)
+      .select('+accessKeyHash')
       .populate('cart.productId', 'title image price description')
       .populate('cart.assignedVendor', 'businessName email')
       .populate('vendorOrders')
       .lean();
+
+    // Same answer for "no such order" and "not yours"
+    if (!(await checkOrderAccess(req, order)).allowed) return denyOrder(req, res);
+    delete order.accessKeyHash;
+    res.set('Cache-Control', 'private, no-store');
 
     if (!order) {
       console.log(`❌ [ORDER DETAILS] Order not found: ${orderId}`);
@@ -1602,13 +1184,7 @@ const getOrderDetails = async (req, res) => {
 
     console.log(`📋 [ORDER DETAILS] Found order ${order.orderNumber}: type=${order.orderType}, status=${order.status}, hasSubOrders=${!!order.subOrders?.length}`);
 
-    // If email is provided, verify ownership (for public access)
-    if (email && order.email !== email) {
-      return res.status(403).json({
-        success: false,
-        message: 'Access denied'
-      });
-    }
+
 
     // Calculate current status using the same logic as split-details endpoint
     // Prioritize order.status (actual current status) over order.orderStatus (legacy field)
@@ -2416,9 +1992,50 @@ const cancelOrderItems = async (req, res) => {
   }
 };
 
+// Receipts live outside the public upload folders (see middleware/uploadGuard.js)
+const RECEIPT_DIRS = [
+  require('path').join(__dirname, '..', 'uploads', 'payment-receipts'),
+  require('path').join(__dirname, '..', '..', 'uploads', 'payment-receipts')
+];
+const RECEIPT_TYPES = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif', '.pdf': 'application/pdf' };
+
+// @desc    The payment receipt of an order, for its owner or an admin
+// @route   GET /api/orders/:id/receipt
+// @access  Same check as the order itself (services/orderAccess.js)
+const getPaymentReceipt = async (req, res) => {
+  const path = require('path');
+  const fs = require('fs');
+  try {
+    const { id } = req.params;
+    const order = mongoose.Types.ObjectId.isValid(id) && /^[a-f0-9]{24}$/i.test(id)
+      ? await Order.findById(id).select('email paymentReceipt +accessKeyHash')
+      : await Order.findOne({ orderNumber: String(id) }).select('email paymentReceipt +accessKeyHash');
+    if (!(await checkOrderAccess(req, order)).allowed) return denyOrder(req, res);
+    if (!order.paymentReceipt) return res.status(404).json({ success: false, message: 'This order has no receipt' });
+
+    // Stored as a full path or a file name; only the file name is trusted
+    const name = path.basename(String(order.paymentReceipt).replace(/\\/g, '/'));
+    const type = RECEIPT_TYPES[path.extname(name).toLowerCase()];
+    const file = type && RECEIPT_DIRS.map((dir) => path.join(dir, name)).find((p) => fs.existsSync(p));
+    if (!file) return res.status(404).json({ success: false, message: 'Receipt file not found' });
+
+    res.set({
+      'Content-Type': type,
+      'Content-Disposition': `inline; filename="receipt-${order._id}${path.extname(name).toLowerCase()}"`,
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
+    });
+    fs.createReadStream(file).pipe(res);
+  } catch (error) {
+    console.error('Receipt error:', error.message);
+    res.status(500).json({ success: false, message: 'Could not load the receipt' });
+  }
+};
+
 module.exports = {
+  getPaymentReceipt,
   createOrder,
-  addOrder, // Legacy compatibility
   getAllOrders,
   getOrderById,
   getOrderDetails, // New: Detailed order info for tracking

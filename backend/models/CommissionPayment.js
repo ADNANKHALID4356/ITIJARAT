@@ -115,10 +115,9 @@ commissionPaymentSchema.index({ 'paymentPeriod.startDate': 1, 'paymentPeriod.end
 commissionPaymentSchema.index({ createdAt: -1 });
 
 // Calculate net payment before saving
-commissionPaymentSchema.pre('save', function(next) {
-  this.netPayment = this.totalCommission - this.fees.totalFees;
+commissionPaymentSchema.pre('save', function() {
   this.fees.totalFees = this.fees.processingFee + this.fees.platformFee;
-  next();
+  this.netPayment = this.totalCommission - this.fees.totalFees;
 });
 
 // Virtual for payment period display

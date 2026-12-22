@@ -58,13 +58,8 @@ const upload = multer({
     fileSize: 5 * 1024 * 1024, // 5MB limit
     files: 6 // Maximum 6 images
   },
-  fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith('image/')) {
-      cb(null, true);
-    } else {
-      cb(new Error('Only image files are allowed'), false);
-    }
-  }
+  // Extension and MIME type must both be a raster image (no SVG/HTML).
+  fileFilter: require('../middleware/uploadGuard').safeImageFilter
 });
 
 // Submit Used Product Request

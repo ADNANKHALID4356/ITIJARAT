@@ -81,6 +81,8 @@ router.get('/sitemap.xml', async (req, res) => {
     // Add comprehensive static pages
     const staticPages = [
       { path: '/products', changefreq: 'daily', priority: '0.9' },
+      { path: '/categories', changefreq: 'weekly', priority: '0.8' },
+      { path: '/best-sellers', changefreq: 'daily', priority: '0.8' },
       { path: '/used-products', changefreq: 'daily', priority: '0.8' },
       { path: '/properties', changefreq: 'daily', priority: '0.8' },
       { path: '/sell-used-product', changefreq: 'monthly', priority: '0.5' },

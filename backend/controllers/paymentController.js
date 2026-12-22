@@ -1,5 +1,6 @@
 // Payment controller for handling payment operations
 const jwt = require('jsonwebtoken');
+const { JWT_SECRET } = require('../config/jwt');
 
 // Mock payments database (in memory for testing)
 let mockPayments = [
@@ -60,7 +61,7 @@ const storePayment = async (req, res) => {
 
     // Get user from token
     const token = req.header('Authorization')?.replace('Bearer ', '');
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'mock_secret');
+    const decoded = jwt.verify(token, JWT_SECRET);
     const userId = decoded.user.id;
 
     const newPayment = {

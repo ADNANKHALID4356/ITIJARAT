@@ -4,6 +4,7 @@ const authAdmin = require('../middleware/authAdmin');
 const { uploadSiteBranding, handleUploadError } = require('../middleware/uploadMiddleware');
 const {
   getPublicSettings,
+  updateCheckoutSettings,
   uploadSiteLogo,
   resetSiteLogo
 } = require('../controllers/siteSettingsController');
@@ -22,6 +23,7 @@ router.post('/logo', authAdmin, (req, res, next) => {
 });
 
 router.delete('/logo/:type', authAdmin, resetSiteLogo);
+router.put('/checkout', authAdmin, updateCheckoutSettings);
 
 module.exports = router;
 

@@ -38,7 +38,6 @@ const newsletterSchema = new mongoose.Schema({
 });
 
 // Index for better query performance
-newsletterSchema.index({ email: 1 });
 newsletterSchema.index({ subscribedAt: -1 });
 newsletterSchema.index({ isActive: 1 });
 

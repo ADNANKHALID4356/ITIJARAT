@@ -1,7 +1,9 @@
 const Vendor = require('../models/Vendor');
+const { PASSWORD_RULE, passwordProblem } = require('../utils/passwordPolicy');
 const VendorApplication = require('../models/VendorApplication');
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
+const { JWT_SECRET } = require('../config/jwt');
 const bcrypt = require('bcryptjs');
 const path = require('path');
 const fs = require('fs');
@@ -12,7 +14,7 @@ const { sendVendorApplicationConfirmation } = require('../services/emailService'
 const generateToken = (vendorId) => {
   return jwt.sign(
     { vendorId, userType: 'vendor' },
-    process.env.JWT_SECRET || 'your-secret-key',
+    JWT_SECRET,
     { expiresIn: '7d' }
   );
 };
@@ -110,7 +112,7 @@ const loginVendor = async (req, res) => {
     const { email, password } = req.body;
 
     // Validation
-    if (!email || !password) {
+    if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
       return res.status(400).json({
         success: false,
         message: 'Please provide email and password'
@@ -641,11 +643,11 @@ const changeVendorPassword = async (req, res) => {
       });
     }
 
-    if (newPassword.length < 6) {
+    if (passwordProblem(newPassword)) {
       console.log('❌ [CHANGE PASSWORD] Password too short:', newPassword.length);
       return res.status(400).json({
         success: false,
-        message: 'New password must be at least 6 characters long'
+        message: PASSWORD_RULE
       });
     }
 
