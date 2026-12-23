@@ -68,9 +68,8 @@ monthlyCommissionSchema.index({ month: 1, year: 1 });
 monthlyCommissionSchema.index({ paymentStatus: 1 });
 
 // Update pending commission whenever document is saved
-monthlyCommissionSchema.pre('save', function(next) {
+monthlyCommissionSchema.pre('save', function() {
   this.pendingCommission = this.totalCommission - this.paidCommission;
-  next();
 });
 
 // Static method to create or update monthly commission record

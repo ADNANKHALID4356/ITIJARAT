@@ -1,7 +1,6 @@
 import React from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useEffect } from 'react';
-import Footer from '../components/Footer';
 
 const PrivacyPolicyPage = () => {
   // Scroll to top when component mounts
@@ -98,6 +97,7 @@ const PrivacyPolicyPage = () => {
                   <li>Providing customer support and responding to inquiries</li>
                   <li>Personalizing your shopping experience</li>
                   <li>Sending promotional emails and marketing communications (with your consent)</li>
+                  <li>Sending a single back-in-stock or price-drop email when you ask for one on a product page (each alert is sent once and you can stop it from the link in the email)</li>
                   <li>Improving our website and services</li>
                   <li>Detecting and preventing fraud or unauthorized activities</li>
                   <li>Complying with legal obligations</li>
@@ -177,7 +177,7 @@ const PrivacyPolicyPage = () => {
                   <li>Deliver targeted advertising (with your consent)</li>
                 </ul>
                 <p className="mb-4">
-                  You can control cookie settings through your browser preferences. However, disabling cookies may limit some functionality of our platform.
+                  Analytics and advertising cookies (Google Tag Manager and the Meta Pixel) are only used if you choose Accept in the cookie banner. You can change your choice at any time with Cookie settings at the bottom of every page. Storage the shop needs to work, such as your cart, sign-in and saved items, is always used.
                 </p>
               </div>
             </section>
@@ -281,7 +281,6 @@ const PrivacyPolicyPage = () => {
         </div>
       </div>
 
-      <Footer />
     </>
   );
 };

@@ -231,6 +231,8 @@ const addAdminProduct = async (req, res) => {
     console.log('�📷 Files received:', req.files);
     
     const productData = { ...req.body };
+    delete productData.rating; // computed from reviews
+    delete productData.reviewCount;
     
     // Handle category conversion (same logic as vendor products)
     if (productData.mainCategory) {
@@ -345,6 +347,8 @@ const updateAdminProduct = async (req, res) => {
     console.log('📦 Shipping value received:', req.body.shipping, typeof req.body.shipping);
     
     const updateData = { ...req.body };
+    delete updateData.rating; // computed from reviews
+    delete updateData.reviewCount;
     updateData.updatedAt = new Date();
     
     // Handle category conversion (same logic as add)

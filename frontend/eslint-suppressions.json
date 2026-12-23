@@ -1,0 +1,406 @@
+{
+  "scripts/analyze-icons.js": {
+    "no-undef": {
+      "count": 1
+    }
+  },
+  "scripts/extract-critical-css.js": {
+    "no-undef": {
+      "count": 1
+    }
+  },
+  "src/components/Auth/OTPVerification.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/components/EnhancedOrderTracking.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/components/EnhancedProductCard.jsx": {
+    "no-unused-vars": {
+      "count": 9
+    }
+  },
+  "src/components/LazyImage.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/components/ModernProductGrid.jsx": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "src/components/SmartPagination.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/components/UnifiedOrderTracking.jsx": {
+    "no-unused-vars": {
+      "count": 6
+    }
+  },
+  "src/components/Vendor/SimpleProductForm.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/components/Vendor/VendorLayout.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/components/admin/FooterCategoryManager.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/components/admin/ImageSEODashboard.jsx": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "src/components/admin/homepage/CardManagement.jsx": {
+    "no-unused-vars": {
+      "count": 6
+    }
+  },
+  "src/components/admin/homepage/CategorySettings.jsx": {
+    "no-unused-vars": {
+      "count": 7
+    }
+  },
+  "src/components/admin/homepage/ProductSelectionModal.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/components/admin/homepage/SpecialProductsManager.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/components/admin/homepage/StaticCategoryManagement.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/components/admin/homepage/components/ProductCard.jsx": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "src/components/admin/homepage/handleSaveSlide.js": {
+    "no-undef": {
+      "count": 27
+    },
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/components/order/OrderItemsList.jsx": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "src/components/order/OrderStatusDisplay.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/components/order/StandardOrderDetailsModal.jsx": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "src/contexts/NotificationContext.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/contexts/VendorAuthContext.jsx": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "src/hooks/useAnalytics.js": {
+    "no-undef": {
+      "count": 1
+    },
+    "no-unused-vars": {
+      "count": 1
+    },
+    "react-hooks/rules-of-hooks": {
+      "count": 2
+    }
+  },
+  "src/pages/Admin/AdminDashboard.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/Admin/AdminManagement.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/Admin/CommissionDashboard.jsx": {
+    "no-unused-vars": {
+      "count": 18
+    }
+  },
+  "src/pages/Admin/EnhancedOrderManagement.jsx": {
+    "no-undef": {
+      "count": 2
+    },
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "src/pages/Admin/HomepageManagement.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/Admin/OrderManagement.jsx": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "src/pages/Admin/PropertyDetail.jsx": {
+    "no-case-declarations": {
+      "count": 1
+    }
+  },
+  "src/pages/Admin/PropertyManagement.jsx": {
+    "no-case-declarations": {
+      "count": 1
+    }
+  },
+  "src/pages/Admin/VendorDetailPage.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/Admin/VendorManagement.jsx": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "src/pages/Admin/homepage/FeaturedProductsManagement.jsx": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "src/pages/AdminProductApproval.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/CustomerOrderDetailPage.jsx": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "src/pages/ForgotPasswordPage.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/LoginPage.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/OrderDetailPage.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/OrderHistoryPage.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/Properties.jsx": {
+    "no-unused-vars": {
+      "count": 5
+    }
+  },
+  "src/pages/PropertyDetailPage.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/RegisterPage.jsx": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "src/pages/SellProperty.jsx": {
+    "no-undef": {
+      "count": 1
+    }
+  },
+  "src/pages/SellUsedProduct.jsx": {
+    "no-undef": {
+      "count": 1
+    },
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/SellerProductDetailPage.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/SimpleOrderDetailPage.jsx": {
+    "no-prototype-builtins": {
+      "count": 1
+    },
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "src/pages/SimpleOrderHistoryPage.jsx": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "src/pages/UsedProducts.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/Vendor/ApplicationStatusPage.jsx": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "src/pages/Vendor/CustomerInquiriesPage.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/Vendor/EditProductPage.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/Vendor/InquiryDetailPage.jsx": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "src/pages/Vendor/InventoryManagement.jsx": {
+    "no-undef": {
+      "count": 4
+    },
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/Vendor/SalesReportsPage.jsx": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "src/pages/Vendor/SimplifiedVendorOrdersPage.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/Vendor/VendorAnalyticsPage.jsx": {
+    "no-unused-vars": {
+      "count": 8
+    }
+  },
+  "src/pages/Vendor/VendorAnalyticsPage_OPTIMIZED.jsx": {
+    "no-unused-vars": {
+      "count": 8
+    }
+  },
+  "src/pages/Vendor/VendorCommissionPage.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/Vendor/VendorDashboardPage.jsx": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "src/pages/Vendor/VendorLoginPage.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/Vendor/VendorOrdersPage.jsx": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "src/pages/Vendor/VendorProductsPage_clean.jsx": {
+    "no-unused-vars": {
+      "count": 4
+    }
+  },
+  "src/pages/Vendor/VendorProfilePageOptimized.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/Vendor/VendorRegisterPage.jsx": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "src/pages/VendorMarketplacePage.jsx": {
+    "no-case-declarations": {
+      "count": 2
+    },
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/services/emailService.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/services/productService.js": {
+    "no-dupe-class-members": {
+      "count": 1
+    }
+  },
+  "src/services/vendorService.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "src/utils/imageSEOUtils.js": {
+    "no-case-declarations": {
+      "count": 5
+    }
+  },
+  "src/utils/seoHelpers.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/utils/whatsappUtils.js": {
+    "no-useless-escape": {
+      "count": 6
+    }
+  },
+  "vite.config.js": {
+    "no-undef": {
+      "count": 1
+    }
+  }
+}

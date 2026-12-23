@@ -362,7 +362,7 @@ inventorySchema.virtual('computedStockStatus').get(function() {
 });
 
 // Pre-save middleware to update available stock and status
-inventorySchema.pre('save', function(next) {
+inventorySchema.pre('save', function() {
   // Update available stock
   this.availableStock = Math.max(0, this.currentStock - this.reservedStock);
   
@@ -376,7 +376,6 @@ inventorySchema.pre('save', function(next) {
     this.lastStockUpdate = new Date();
   }
   
-  next();
 });
 
 // Method to add stock movement

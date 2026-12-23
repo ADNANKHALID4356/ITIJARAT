@@ -1,4 +1,5 @@
 const path = require('path');
+const { PASSWORD_RULE, passwordProblem } = require('../utils/passwordPolicy');
 const fs = require('fs');
 const Vendor = require('../models/Vendor');
 const VendorApplication = require('../models/VendorApplication');
@@ -159,6 +160,10 @@ const approveVendorApplication = async (req, res) => {
         success: false,
         message: 'A vendor account with this email already exists'
       });
+    }
+
+    if (password && passwordProblem(password)) {
+      return res.status(400).json({ success: false, message: PASSWORD_RULE });
     }
 
     // Create vendor account

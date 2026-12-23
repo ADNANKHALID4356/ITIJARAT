@@ -270,6 +270,8 @@ const addVendorProduct = async (req, res) => {
     
     // Parse and handle category data properly
     let productData = { ...req.body };
+    delete productData.rating; // computed from reviews
+    delete productData.reviewCount;
     
     // Handle mainCategory - convert from names to ObjectIds if needed
     if (productData.mainCategory) {

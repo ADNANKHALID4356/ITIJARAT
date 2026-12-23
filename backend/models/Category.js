@@ -65,19 +65,18 @@ const categorySchema = new mongoose.Schema({
 categorySchema.index({ parentCategory: 1 });
 categorySchema.index({ name: 1 });
 // SEO Indexes
-categorySchema.index({ slug: 1 });
 categorySchema.index({ seoKeywords: 1 });
 categorySchema.index({ 'name': 'text', 'description': 'text', 'metaTitle': 'text', 'metaDescription': 'text' });
 
 // Auto-generate slug from name if not provided
-categorySchema.pre('save', async function(next) {
+categorySchema.pre('save', async function() {
   if (this.isNew || this.isModified('name')) {
     if (!this.slug) {
       const { generateUniqueSlug } = require('../utils/seoUtils');
       try {
         this.slug = await generateUniqueSlug(this.name, this.constructor, this._id);
       } catch (error) {
-        return next(error);
+        throw error;
       }
     }
   }
@@ -98,7 +97,6 @@ categorySchema.pre('save', async function(next) {
     }
   }
   
-  next();
 });
 
 module.exports = mongoose.model('Category', categorySchema);

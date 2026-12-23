@@ -1,13 +1,11 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { Helmet } from 'react-helmet-async';
 import { useCart } from "../contexts/CartContext";
-import { useAuth } from "../contexts/AuthContext";
 import ProductService from "../services/productService";
-import { getUploadUrl, getImageUrl } from "../config";
 import EnhancedProductCard from "../components/EnhancedProductCard";
 import ShopProductCard from '../components/ShopProductCard';
-import { generateCategorySEO, getCanonicalUrl, generateBreadcrumbs } from "../utils/seoHelpers";
+import { generateCategorySEO, generateBreadcrumbs } from "../utils/seoHelpers";
 import { getCategorySchema, getBreadcrumbSchema } from "../utils/schemaGenerator";
 
 // Category mapping for navigation - UPDATED to handle both admin and vendor categories
@@ -43,7 +41,6 @@ const getCategoryNameFromUrl = (groupName) => {
 const GroupCategoryPage = () => {
   // Get the actual groupName from URL parameters
   const { groupName } = useParams();
-  const navigate = useNavigate();
   
   // State for products with pagination
   const [products, setProducts] = useState([]);
@@ -52,23 +49,13 @@ const GroupCategoryPage = () => {
   const [error, setError] = useState(null);
   const [hasNextPage, setHasNextPage] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
-  const [totalProducts, setTotalProducts] = useState(0);
+  const [, setTotalProducts] = useState(0);
   
   // UI state
   const [quantities, setQuantities] = useState({});
   const [sortBy, setSortBy] = useState("newest");
-  const [viewMode, setViewMode] = useState("grid");
   const [addingToCart, setAddingToCart] = useState({});
-  const [wishlist, setWishlist] = useState(new Set());
-  const handleToggleWishlist = (productId) => {
-    setWishlist(prev => {
-      const next = new Set(prev);
-      if (next.has(productId)) next.delete(productId);
-      else next.add(productId);
-      return next;
-    });
-  };
-  const [errorMessages, setErrorMessages] = useState({});
+  const [, setErrorMessages] = useState({});
   
   // Infinite scroll refs
   const observer = useRef();
@@ -84,8 +71,7 @@ const GroupCategoryPage = () => {
   }, [loadingMore, hasNextPage, loading]);
   
   // Use cart and auth contexts - UPDATED TO MATCH AllProductsPage
-  const { addToCart: addToCartContext, cartItems, loading: cartLoading, error: cartError } = useCart();
-  const { isAuthenticated } = useAuth();
+  const { addToCart: addToCartContext, cartItems } = useCart();
 
   // Convert group name to display format
   const displayGroup = useMemo(() => 
@@ -210,11 +196,6 @@ const GroupCategoryPage = () => {
     return products;
   }, [products]);
 
-  const handleQuantityChange = useCallback((productId, value) => {
-    const newQuantity = Math.max(1, parseInt(value));
-    setQuantities(prev => ({ ...prev, [productId]: newQuantity }));
-  }, []);
-
   const addToCart = useCallback(async (product, quantity = null, selectedSize = null) => {
     // Clear any previous error messages for this product
     setErrorMessages(prev => ({ ...prev, [product._id]: null }));
@@ -258,57 +239,6 @@ const GroupCategoryPage = () => {
       setAddingToCart(prev => ({ ...prev, [product._id]: false }));
     }
   }, [quantities, addToCartContext]);
-
-  const handleBuyNow = useCallback(async (product, quantity = null, selectedSize = null) => {
-    try {
-      // Check if user is authenticated first
-      if (!user) {
-        navigate('/login');
-        return;
-      }
-
-      // Store product in localStorage for buy now checkout
-      // IMPORTANT: Use standardized structure matching cart items
-      const quantityToAdd = quantity || quantities[product._id] || 1;
-      const buyNowItem = {
-        quantity: quantityToAdd,
-        selectedSize: selectedSize || null,
-        productData: {
-          _id: product._id,
-          title: product.title,
-          name: product.title,
-          price: product.price,
-          image: product.image || (product.images?.[0] || null),
-          images: product.images || [],
-          stock: product.stock || 0,
-          shipping: product.shipping || 0,
-          vendor: product.vendor,
-          currency: product.currency || 'USD',
-          discount: product.discount || 0,
-          description: product.description || '',
-          mainCategory: product.mainCategory,
-          subCategory: product.subCategory,
-          category: product.category
-        }
-      };
-      
-      console.log('✅ Buy Now item structured (GroupCategoryPage):', buyNowItem);
-      localStorage.setItem('buyNowItem', JSON.stringify(buyNowItem));
-      
-      // Navigate directly to checkout, skipping cart page
-      navigate('/checkout');
-    } catch (error) {
-      const errorMsg = 'Something went wrong. Please try again.';
-      setErrorMessages(prev => ({ ...prev, [product._id]: errorMsg }));
-      
-      setTimeout(() => {
-        setErrorMessages(prev => ({ ...prev, [product._id]: null }));
-      }, 4000);
-      
-      console.error('Error with buy now:', error);
-    }
-  }, [quantities, navigate]);
-
   // Helper function to check if product is in cart and get quantity
   const getCartItemQuantity = (productId) => {
     // Safety check: ensure cartItems exists and is an array
@@ -427,6 +357,7 @@ const GroupCategoryPage = () => {
             <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 overflow-hidden">
               <div className="w-full sm:min-w-[180px] sm:flex-1 relative">
                 <select
+                  aria-label="Sort products"
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
                   className="w-full max-w-full px-3 py-2 border border-[#E8DED8] rounded-lg bg-white text-[#241A1D] text-sm focus:ring-2 focus:ring-[#5B1830] focus:border-[#5B1830] transition-colors truncate font-body"
@@ -466,12 +397,9 @@ const GroupCategoryPage = () => {
                 <ShopProductCard
                   product={product}
                   onAddToCart={() => addToCart(product)}
-                  onBuyNow={() => handleBuyNow(product)}
                   cartQuantity={getCartItemQuantity(product._id)}
                   isInCart={isProductInCart(product._id)}
                   isAddingToCart={addingToCart[product._id]}
-                  isFavorite={wishlist.has(product._id)}
-                  onFavoriteToggle={handleToggleWishlist}
                 />
               </div>
             ))}

@@ -1,23 +1,11 @@
 const Contact = require('../models/Contact');
-const nodemailer = require('nodemailer');
-
-// Email configuration
-const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  auth: {
-    user: process.env.EMAIL_USER || 'internationaltijarat.com@gmail.com',
-    pass: process.env.EMAIL_PASS || 'ehzq rwnf qjdd rfbs'
-  }
-});
+// Email goes through the shared email service (simulated when EMAIL_USER/EMAIL_PASS are not set)
+const { emailService } = require('../services/emailService');
+const transporter = { sendMail: (options) => emailService.send(options) };
 
 const sendEmail = async (to, subject, html) => {
   try {
-    await transporter.sendMail({
-      from: process.env.EMAIL_USER || 'internationaltijarat.com@gmail.com',
-      to,
-      subject,
-      html
-    });
+    await transporter.sendMail({ to, subject, html });
     console.log('Email sent successfully to:', to);
   } catch (error) {
     console.error('Email sending failed:', error);

@@ -235,7 +235,7 @@ customerInquirySchema.virtual('priorityColor').get(function() {
 });
 
 // Pre-save middleware to generate inquiry ID
-customerInquirySchema.pre('save', async function(next) {
+customerInquirySchema.pre('save', async function() {
   if (this.isNew && !this.inquiryId) {
     const count = await this.constructor.countDocuments();
     this.inquiryId = `INQ-${Date.now()}-${(count + 1).toString().padStart(4, '0')}`;
@@ -244,7 +244,6 @@ customerInquirySchema.pre('save', async function(next) {
   // Update last activity
   this.lastActivityAt = new Date();
   
-  next();
 });
 
 // Method to add message

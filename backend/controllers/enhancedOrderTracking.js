@@ -1,6 +1,7 @@
 const Order = require('../models/Order');
 const VendorOrder = require('../models/VendorOrder');
 const OrderStatusCalculator = require('../utils/orderStatusCalculator');
+const { checkOrderAccess, denyOrder } = require('../services/orderAccess');
 
 /**
  * Enhanced Order Tracking API with 4-status system
@@ -13,28 +14,19 @@ const OrderStatusCalculator = require('../utils/orderStatusCalculator');
 const trackOrder = async (req, res) => {
   try {
     const { orderNumber } = req.params;
-    const { email } = req.query; // Optional email verification
+    const { email } = req.query; // when given, the customer has proven it is their order
 
     console.log(`🔍 Tracking order: ${orderNumber}`);
 
-    const order = await Order.findOne({ orderNumber })
-      .populate('cart.assignedVendor', 'businessName email')
+    const order = await Order.findOne({ orderNumber: String(orderNumber) })
+      .select('+accessKeyHash')
+      .populate('cart.assignedVendor', 'businessName')
       .populate('vendorOrders');
 
-    if (!order) {
-      return res.status(404).json({
-        success: false,
-        message: 'Order not found'
-      });
-    }
-
-    // Verify email if provided
-    if (email && order.email.toLowerCase() !== email.toLowerCase()) {
-      return res.status(403).json({
-        success: false,
-        message: 'Email verification failed'
-      });
-    }
+    // Owner, admin, the order's email or its private key only;
+    // the same answer when the order does not exist (services/orderAccess.js)
+    if (!(await checkOrderAccess(req, order)).allowed) return denyOrder(req, res);
+    res.set('Cache-Control', 'private, no-store');
 
     // Calculate current status
     const currentStatus = OrderStatusCalculator.calculateOrderStatus(order.cart);
@@ -148,14 +140,11 @@ const getOrderStatus = async (req, res) => {
   try {
     const { orderNumber } = req.params;
     
-    const order = await Order.findOne({ orderNumber }).select('orderNumber orderStatus status createdAt');
-    
-    if (!order) {
-      return res.status(404).json({
-        success: false,
-        message: 'Order not found'
-      });
-    }
+    const order = await Order.findOne({ orderNumber: String(orderNumber) })
+      .select('orderNumber orderStatus status createdAt email +accessKeyHash');
+
+    if (!(await checkOrderAccess(req, order)).allowed) return denyOrder(req, res);
+    res.set('Cache-Control', 'private, no-store');
 
     res.json({
       success: true,

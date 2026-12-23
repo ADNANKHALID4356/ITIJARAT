@@ -182,7 +182,7 @@ const propertySchema = new mongoose.Schema({
 });
 
 // Generate unique property ID before saving
-propertySchema.pre('save', async function(next) {
+propertySchema.pre('save', async function() {
   if (!this.propertyId) {
     const date = new Date();
     const year = date.getFullYear();
@@ -204,7 +204,6 @@ propertySchema.pre('save', async function(next) {
     
     this.propertyId = `${yearMonthPrefix}${String(nextNumber).padStart(4, '0')}`;
   }
-  next();
 });
 
 // Index for better search performance

@@ -28,9 +28,8 @@ const homepageCategorySchema = new mongoose.Schema({
   }
 });
 
-homepageCategorySchema.pre('save', function(next) {
+homepageCategorySchema.pre('save', function() {
   this.updatedAt = Date.now();
-  next();
 });
 
 const HomepageCategory = mongoose.model('HomepageCategory', homepageCategorySchema);

@@ -114,14 +114,8 @@ const storage = multer.diskStorage({
 });
 
 // File filter for images only
-const fileFilter = (req, file, cb) => {
-  // Accept only image files
-  if (file.mimetype.startsWith('image/')) {
-    cb(null, true);
-  } else {
-    cb(new Error('Please upload only image files (JPG, PNG, GIF, WebP)'), false);
-  }
-};
+// Extension and MIME type must both be a raster image (no SVG/HTML).
+const { safeImageFilter: fileFilter } = require('../middleware/uploadGuard');
 
 const upload = multer({
   storage: storage,

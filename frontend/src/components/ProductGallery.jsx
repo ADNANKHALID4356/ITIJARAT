@@ -31,7 +31,7 @@ const ProductGallery = ({ product }) => {
       items.push({
         type: 'image',
         src: product.image,
-        alt: 'Primary Product Image',
+        alt: product.title || 'Product',
         optimizedImage: product.optimizedImage || null
       });
       addedImages.add(product.image);
@@ -49,7 +49,7 @@ const ProductGallery = ({ product }) => {
           items.push({
             type: 'image',
             src: image,
-            alt: `Product Image ${index + 1}`,
+            alt: `${product.title || 'Product'}, image ${index + 1}`,
             optimizedImage: optimizedImageData
           });
           addedImages.add(image);
@@ -118,9 +118,9 @@ const ProductGallery = ({ product }) => {
   }
 
   return (
-    <div className="w-full max-w-md mx-auto space-y-4">
+    <div className="mx-auto w-full max-w-xl space-y-3">
       {/* Main Media Display - Square aspect ratio for product images */}
-      <div className="relative w-full aspect-square bg-gray-100 rounded-lg overflow-hidden shadow-lg">
+      <div className="relative w-full aspect-square overflow-hidden rounded-xl border border-[#EDE5DF] bg-white">
         {currentMedia?.type === 'video' ? (
           <div className="relative w-full h-full">
             <video
@@ -163,7 +163,7 @@ const ProductGallery = ({ product }) => {
             optimizedImage={currentMedia.optimizedImage}
             enableModernFormats={true}
             priority={currentIndex === 0}
-            className="w-full h-full object-cover bg-white"
+            className="h-full w-full bg-white object-contain"
             width={800}
             height={800}
           />
@@ -173,15 +173,19 @@ const ProductGallery = ({ product }) => {
         {mediaItems.length > 1 && (
           <>
             <button
+              type="button"
+              aria-label="Previous image"
               onClick={goToPrevious}
-              className="absolute left-4 top-1/2 -translate-y-1/2 p-2 bg-black/60 text-white rounded-full hover:bg-black/80 transition-colors z-10"
+              className="absolute left-4 top-1/2 -translate-y-1/2 p-2 bg-white/95 text-[#241A1D] rounded-full shadow-md hover:bg-white transition-colors z-10"
             >
               <ChevronLeft className="w-6 h-6" />
             </button>
             
             <button
+              type="button"
+              aria-label="Next image"
               onClick={goToNext}
-              className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-black/60 text-white rounded-full hover:bg-black/80 transition-colors z-10"
+              className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-white/95 text-[#241A1D] rounded-full shadow-md hover:bg-white transition-colors z-10"
             >
               <ChevronRight className="w-6 h-6" />
             </button>
@@ -203,12 +207,15 @@ const ProductGallery = ({ product }) => {
             {mediaItems.map((media, index) => (
               <button
                 key={index}
+                type="button"
+                aria-label={`Show ${media.type} ${index + 1}`}
+                aria-current={currentIndex === index}
                 onClick={() => goToSlide(index)}
                 className={`
                   flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-all duration-200
                   ${currentIndex === index 
-                    ? 'border-blue-500 shadow-md' 
-                    : 'border-gray-300 hover:border-gray-400'
+                    ? 'border-[#5B1830]' 
+                    : 'border-[#E8DED8] hover:border-[#B97855]'
                   }
                 `}
               >

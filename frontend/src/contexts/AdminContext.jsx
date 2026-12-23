@@ -89,6 +89,11 @@ export const AdminProvider = ({ children }) => {
       setLoading(true);
       const credentials = { email, password };
       const response = await AdminService.adminLogin(credentials);
+
+      // Password accepted; the server emailed a code for the second step
+      if (response.success && response.twoFactor) {
+        return { success: false, twoFactor: true, challenge: response.challenge, message: response.message };
+      }
       
       if (response.success) {
         setIsAdminAuthenticated(true);
@@ -111,6 +116,21 @@ export const AdminProvider = ({ children }) => {
     }
   };
 
+  const verifyAdminCode = async (challenge, code) => {
+    try {
+      setLoading(true);
+      const response = await AdminService.verifyAdminLoginCode(challenge, code);
+      setIsAdminAuthenticated(true);
+      setAdminUser(response.admin);
+      setRegularAuthUser(response.token, response.admin);
+      return { success: true, admin: response.admin };
+    } catch (error) {
+      return { success: false, expired: Boolean(error.response?.data?.expired), message: error.response?.data?.message || 'Could not check the code' };
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const adminLogout = () => {
     // Clear admin authentication
     AdminService.adminLogout();
@@ -126,6 +146,7 @@ export const AdminProvider = ({ children }) => {
     adminUser,
     loading,
     adminLogin,
+    verifyAdminCode,
     adminLogout
   };
 

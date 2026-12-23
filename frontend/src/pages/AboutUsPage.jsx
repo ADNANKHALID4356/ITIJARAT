@@ -63,7 +63,7 @@ const AboutUsPage = () => {
     {
       year: "2021",
       title: "Technology & Curation",
-      description: "Deployed our smart catalog recommendation engine and secure end-to-end purchasing pipelines, delivering 99.9% fulfillment accuracy."
+      description: "Introduced product recommendations and a secure ordering and payment-check process."
     },
     {
       year: "2022",
@@ -176,8 +176,8 @@ const AboutUsPage = () => {
               icon={<svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9v-9m0-9v9" />
               </svg>}
-              title="Global Accessibility"
-              description="Eliminating cross-border friction to provide reliable delivery and international payment safety worldwide."
+              title="Open to Customers Abroad"
+              description="Orders from outside Pakistan are welcome. Prices are shown in Pakistani rupees, and delivery times vary by destination."
             />
 
             <ValueCard
@@ -252,7 +252,7 @@ const AboutUsPage = () => {
             
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link 
-                to="/shop"
+                to="/products"
                 className="px-8 py-3.5 bg-[#B97855] text-white font-medium rounded-xl hover:bg-[#75462F] transition-all duration-200 shadow-sm inline-flex items-center justify-center"
               >
                 Explore Marketplace

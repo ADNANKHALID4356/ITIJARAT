@@ -1,11 +1,12 @@
-import React, { useState, useEffect, useRef } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
-import ProductService from "../services/productService";
+import React, { useState, useEffect, useRef, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link, NavLink } from "react-router-dom";
+import SiteSearch from "./SiteSearch";
 import { useCart } from "../contexts/CartContext";
 import { useAuth } from "../contexts/AuthContext";
 import { useVendorAuth } from "../contexts/VendorAuthContext";
 import { useSiteSettings } from "../contexts/SiteSettingsContext";
-import { getApiUrl } from "../config";
+import API from "../api";
 
 // Icons - Preserved exactly
 const ShoppingCartIcon = (props) => (
@@ -26,57 +27,35 @@ const UserIcon = (props) => (
 </svg>
 );
 
-const SearchIcon = (props) => (
-  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" {...props}>
-    <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-  </svg>
-);
-
 const Navbar = () => {
   // --- LOGIC SECTION: Preserved 100% untouched ---
-  const [isOpen, setIsOpen] = useState(false);
   const [catOpen, setCatOpen] = useState(false);
-  const [mobileCatOpen, setMobileCatOpen] = useState(false);
   const [hoveredCategory, setHoveredCategory] = useState(null);
   const [submenuPosition, setSubmenuPosition] = useState(0);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [categories, setCategories] = useState({});
-  const [loadingCategories, setLoadingCategories] = useState(true);
   const categoriesRef = useRef(null);
-  const mobileMenuRef = useRef(null);
   const hoverTimeoutRef = useRef(null);
-  const navigate = useNavigate();
   
   const { cartStats } = useCart();
   const { isAuthenticated, user, logout } = useAuth();
   const { isAuthenticated: isVendorAuthenticated, vendor, logout: vendorLogout } = useVendorAuth();
   const { headerLogoSrc } = useSiteSettings();
 
-  useEffect(() => {
-    const loadCategories = async () => {
-      try {
-        const categoriesData = await fetch(getApiUrl('/categories')).then(res => res.json());
-        const formattedCategories = {};
-        if (Array.isArray(categoriesData)) {
-          const mainCategories = categoriesData.filter(cat => !cat.parentCategory);
-          mainCategories.forEach(mainCat => {
-            const subcategories = categoriesData.filter(cat => {
-              const parentId = cat.parentCategory?._id || cat.parentCategory;
-              return parentId === mainCat._id;
-            });
-            formattedCategories[mainCat.name] = subcategories.map(sub => sub.name);
-          });
-        }
-        setCategories(formattedCategories);
-      } catch (error) {
-        console.error('Error loading categories:', error);
-        setCategories({});
-      } finally {
-        setLoadingCategories(false);
-      }
-    };
-    loadCategories();
-  }, []);
+  // Shared with the footer through the React Query cache, so it is fetched once
+  const { data: categoryList, isPending: loadingCategories } = useQuery({
+    queryKey: ['categories'],
+    queryFn: async () => (await API.get('/categories')).data,
+    staleTime: 5 * 60 * 1000
+  });
+  const categories = useMemo(() => {
+    const list = Array.isArray(categoryList) ? categoryList : [];
+    const byMain = {};
+    list.filter((cat) => !cat.parentCategory).forEach((main) => {
+      byMain[main.name] = list
+        .filter((cat) => (cat.parentCategory?._id || cat.parentCategory) === main._id)
+        .map((sub) => sub.name);
+    });
+    return byMain;
+  }, [categoryList]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -86,14 +65,7 @@ const Navbar = () => {
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isOpen]);
-
-  const handleSearch = async (e) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
-    }
-  };
+  }, []);
 
   const mainPages = [
     { label: "Home", path: "/" },
@@ -111,7 +83,7 @@ const Navbar = () => {
   // --- END OF LOGIC SECTION ---
 
   return (
-    <header className="bg-white sticky top-0 z-50 border-b border-[#E8DED8] shadow-xs header-glass-white">
+    <header className="print:hidden bg-white sticky top-0 z-50 border-b border-[#E8DED8] shadow-xs header-glass-white">
       {/* Main Navigation - Shifted slightly left with pl-2 sm:pl-3 lg:pl-4 */}
       <div className="w-full pl-2 sm:pl-3 lg:pl-4 pr-3 sm:pr-4 lg:pr-6">
         <div className="flex items-center justify-between h-14 py-1.5">
@@ -135,22 +107,7 @@ const Navbar = () => {
 
           {/* Search Bar - Stretched across entire remaining space */}
           <div className="flex-1 mx-2 sm:mx-3 lg:mx-4 min-w-0">
-            <form onSubmit={handleSearch} className="flex w-full overflow-hidden rounded-md border border-[#E8DED8] focus-within:border-[#5B1830] focus-within:ring-1 focus-within:ring-[#5B1830] transition-all bg-white shadow-xs">
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search premium products..."
-                className="bg-transparent text-[#241A1D] flex-1 px-3 sm:px-4 py-1.5 text-xs sm:text-sm focus:outline-none placeholder-[#8B8080] min-w-0 font-body"
-              />
-              <button
-                type="submit"
-                className="bg-[#5B1830] hover:bg-[#350A1B] text-white px-4 sm:px-5 py-1.5 transition-colors flex-shrink-0 flex items-center justify-center cursor-pointer"
-                aria-label="Search"
-              >
-                <SearchIcon className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
-              </button>
-            </form>
+            <SiteSearch />
           </div>
 
           {/* Right Side Navigation: Centered alignment for Account and Cart */}
@@ -230,21 +187,17 @@ const Navbar = () => {
             </Link>
           </div>
 
-          {/* Mobile Menu Button */}
-          <div className="flex items-center space-x-3 md:hidden">
-            <Link to="/cart" className="relative text-[#241A1D]">
-              <ShoppingCartIcon className="w-6 h-6" />
-              {cartStats.totalItems > 0 && (
-                <span className="absolute -top-2 -right-2 bg-[#5B1830] text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
-                  {cartStats.totalItems}
-                </span>
-              )}
+          {/* Phones: cart and account */}
+          <div className="-mr-2 flex flex-shrink-0 items-center text-[#350A1B] md:hidden">
+            <Link to="/cart" className="flex h-11 w-11 items-center justify-center" aria-label={`Cart, ${cartStats.totalItems} item${cartStats.totalItems === 1 ? '' : 's'}`}>
+              <span className="tabbar-icon">
+                <ShoppingCartIcon className="h-[25px] w-[25px]" strokeWidth={1.8} />
+                {cartStats.totalItems > 0 && <span className="tabbar-badge">{cartStats.totalItems > 99 ? '99+' : cartStats.totalItems}</span>}
+              </span>
             </Link>
-            <button onClick={() => setIsOpen(!isOpen)} className="text-[#241A1D] p-1" aria-label="Toggle Navigation">
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                {isOpen ? <path d="M6 18L18 6M6 6l12 12" strokeWidth="2" /> : <path d="M4 6h16M4 12h16M4 18h16" strokeWidth="2" />}
-              </svg>
-            </button>
+            <Link to="/account" className="flex h-11 w-10 items-center justify-center" aria-label="Account">
+              <UserIcon className="h-[25px] w-[25px]" strokeWidth={1.8} />
+            </Link>
           </div>
         </div>
       </div>
@@ -339,41 +292,6 @@ const Navbar = () => {
         </div>
       </div>
 
-      {/* Mobile Menu - Logic Preserved */}
-      {isOpen && (
-        <div ref={mobileMenuRef} className="md:hidden fixed inset-0 top-[56px] bg-white z-40 overflow-y-auto animate-in slide-in-from-right duration-300">
-          <div className="p-4 space-y-2">
-            {mainPages.map((page) => (
-              <NavLink key={page.label} to={page.path} onClick={() => setIsOpen(false)}
-                       className="block p-3 rounded-lg text-base font-semibold text-[#241A1D] border-b border-[#E8DED8] active:bg-[#FAF7F3] font-body">
-                {page.label}
-              </NavLink>
-            ))}
-            <button onClick={() => setMobileCatOpen(!mobileCatOpen)} className="w-full flex justify-between items-center p-3 text-base font-semibold text-[#241A1D] font-body">
-              <span>Categories</span>
-              <ChevronDownIcon className={`w-5 h-5 transition-transform ${mobileCatOpen ? 'rotate-180' : ''}`} />
-            </button>
-            {mobileCatOpen && (
-              <div className="grid grid-cols-1 gap-1 pl-4 bg-[#FAF7F3] rounded-xl py-2 border border-[#E8DED8]">
-                {Object.keys(categories).sort().map(main => (
-                  <Link key={main} to={`/category-group/${main.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`}
-                        className="p-2.5 text-sm font-medium text-[#746B6C] font-body" onClick={() => setIsOpen(false)}>{main}</Link>
-                ))}
-              </div>
-            )}
-            <div className="pt-4 border-t border-[#E8DED8] space-y-3">
-              {!isAuthenticated && !isVendorAuthenticated ? (
-                <div className="grid grid-cols-2 gap-3">
-                  <Link to="/login" className="p-3 text-center font-semibold bg-[#FAF7F3] border border-[#E8DED8] text-[#241A1D] rounded-xl font-body">Login</Link>
-                  <Link to="/register" className="p-3 text-center font-semibold bg-[#5B1830] text-white rounded-xl shadow-xs font-body">Register</Link>
-                </div>
-              ) : (
-                <button onClick={isAuthenticated ? logout : vendorLogout} className="w-full p-3 text-center font-semibold text-[#C43D43] bg-[#FBECEE] rounded-xl font-body">Logout</button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </header>
   );
 };

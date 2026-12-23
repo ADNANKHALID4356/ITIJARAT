@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import ProductService from '../services/productService';
 import { useCart } from '../contexts/CartContext';
 import { config } from '../config';
+import SaleBadge from '../components/SaleBadge';
 
 const VendorMarketplacePage = () => {
   const [products, setProducts] = useState([]);
@@ -48,7 +49,7 @@ const VendorMarketplacePage = () => {
             acc.push({
               id: vendorId,
               name: vendorName,
-              rating: product.vendor.rating || 4.5,
+              rating: product.vendor.rating || 0, // no invented default rating
               productCount: vendorProducts.filter(p => 
                 (typeof p.vendor === 'object' ? p.vendor._id : p.vendor) === vendorId
               ).length
@@ -317,17 +318,13 @@ const VendorMarketplacePage = () => {
                       <span className="text-lg font-bold text-gray-900">
                         PKR {product.price?.toFixed(2) || '0.00'}
                       </span>
-                      {product.discount && product.discount > 0 && (
+                      {product.discount > 0 && product.discount < 100 && (
                         <span className="ml-2 text-sm text-gray-500 line-through">
                           PKR {(product.price / (1 - product.discount / 100)).toFixed(2)}
                         </span>
                       )}
                     </div>
-                    {product.discount && product.discount > 0 && (
-                      <span className="bg-red-100 text-red-800 text-xs px-2 py-1 rounded-full">
-                        -{product.discount}%
-                      </span>
-                    )}
+                    <SaleBadge percent={product.discount} />
                   </div>
                   
                   {/* Actions */}

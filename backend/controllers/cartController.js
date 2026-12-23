@@ -14,6 +14,11 @@ const normalizeImageUrl = (imageUrl) => {
     return imageUrl;
   }
   
+  // Photos can live in any uploads folder, so keep the folder of a full path.
+  if (imageUrl.startsWith('/uploads/')) {
+    return getUploadUrl('', imageUrl);
+  }
+
   // Clean up the path
   let cleanPath = imageUrl
     .replace(/^\/+/, '') // Remove leading slashes
@@ -61,6 +66,10 @@ const getCart = async (req, res) => {
             item.productData.stock = currentProduct.stock || 0;
             item.productData.inStock = currentProduct.stock > 0;
             item.productData.shipping = currentProduct.shipping || 0;
+            // Orders are charged at the current price, so the cart must show it too
+            item.productData.price = currentProduct.price;
+            item.price = currentProduct.price;
+            item.productData.image = normalizeImageUrl(currentProduct.images?.[0] || currentProduct.image) || item.productData.image;
             console.log('📦 Updated cart item with shipping:', {
               productId: item.productData._id,
               title: item.productData.title,

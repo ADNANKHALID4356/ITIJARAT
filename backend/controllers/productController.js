@@ -9,6 +9,9 @@ const fs = require('fs');
 const mongoose = require('mongoose');
 const { getUploadUrl } = require('../utils/urlHelpers');
 
+// Typed text becomes a literal pattern, never regex syntax ("(" or ".*" used to crash or match everything)
+const escapeRegex = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 // Helper function to get optimized image variants
 const getOptimizedImagePaths = (originalPath) => {
   if (!originalPath) return null;
@@ -180,6 +183,12 @@ const upload = multer({
 });
 
 // Get all products
+// What a product card in a list needs. Internal fields (revenue, views, wholesale
+// contacts, stock per size) and sellers' private contact details stay out of public lists.
+const LIST_FIELDS = 'title description price originalPrice discount image images category mainCategory subCategory brand rating reviewCount stock vendor slug createdAt hasSizes shipping wholesaleAvailable';
+const LIST_PROJECTION = Object.fromEntries(LIST_FIELDS.split(' ').map((field) => [field, 1]));
+const LIST_VENDOR_FIELDS = 'businessName rating';
+
 const getAllProducts = async (req, res) => {
   try {
     const startTime = Date.now();
@@ -209,14 +218,14 @@ const getAllProducts = async (req, res) => {
       // If exact match not found, try case-insensitive search
       if (!categoryDoc) {
         categoryDoc = await Category.findOne({ 
-          name: { $regex: new RegExp(req.query.category, 'i') } 
+          name: { $regex: new RegExp(escapeRegex(req.query.category), 'i') } 
         });
       }
       
       // If still not found, try partial match
       if (!categoryDoc) {
         categoryDoc = await Category.findOne({ 
-          name: { $regex: new RegExp(req.query.category.replace(/[-\s]/g, '.*'), 'i') } 
+          name: { $regex: new RegExp(escapeRegex(req.query.category).replace(/[-\s]/g, '.*'), 'i') } 
         });
       }
       
@@ -228,7 +237,7 @@ const getAllProducts = async (req, res) => {
         ];
       } else {
         // If no category found in database, try direct string matching on product fields
-        const categoryRegex = new RegExp(req.query.category.replace(/[-\s&]/g, '.*'), 'i');
+        const categoryRegex = new RegExp(escapeRegex(req.query.category).replace(/[-\s&]/g, '.*'), 'i');
         
         // Try multiple variations of the category name
         const categoryVariations = [
@@ -277,7 +286,7 @@ const getAllProducts = async (req, res) => {
     }
     
     if (req.query.search) {
-      const searchRegex = new RegExp(req.query.search, 'i');
+      const searchRegex = new RegExp(escapeRegex(String(req.query.search).slice(0, 80)), 'i');
       filter.$or = [
         { title: searchRegex },
         { description: searchRegex },
@@ -310,7 +319,7 @@ const getAllProducts = async (req, res) => {
           sortOption = { soldCount: -1 };
           break;
         case 'rating':
-          sortOption = { 'ratings.average': -1 };
+          sortOption = { rating: -1, reviewCount: -1 };
           break;
         case 'newest':
           sortOption = { createdAt: -1 };
@@ -356,7 +365,7 @@ const getAllProducts = async (req, res) => {
           newRoot: { $mergeObjects: ['$products', { _categoryRank: '$categoryRank' }] }
         }},
         { $sort: { _categoryRank: 1, createdAt: -1 } },
-        { $project: { _categoryRank: 0 } }
+        { $project: LIST_PROJECTION }
       ];
       
       // Count total (same filter, no need for aggregation)
@@ -371,7 +380,7 @@ const getAllProducts = async (req, res) => {
       
       // Populate references on aggregation results (aggregation returns plain objects)
       await Product.populate(products, [
-        { path: 'vendor', select: 'businessName email contactPhone rating' },
+        { path: 'vendor', select: LIST_VENDOR_FIELDS },
         { path: 'mainCategory', select: 'name' },
         { path: 'subCategory', select: 'name' },
         { path: 'category', select: 'name' }
@@ -381,8 +390,8 @@ const getAllProducts = async (req, res) => {
     } else {
       // ⚡ Standard query with user-specified sort/filter
       products = await Product.find(filter)
-        .select('title description price originalPrice discount image images video category mainCategory subCategory brand tags rating stock vendor slug createdAt approvalStatus isActive hasSizes availableSizes sizeStock shipping')
-        .populate('vendor', 'businessName email contactPhone rating')
+        .select(LIST_FIELDS)
+        .populate('vendor', LIST_VENDOR_FIELDS)
         .populate('mainCategory', 'name')
         .populate('subCategory', 'name')
         .populate('category', 'name')
@@ -437,19 +446,15 @@ const getAllProducts = async (req, res) => {
         const mainImagePath = addUploadPrefix(product.image);
         const optimizedMainImage = getOptimizedImagePaths(mainImagePath);
         
-        // Generate optimized paths for additional images
-        const optimizedImages = (product.images || []).map(img => {
-          const imgPath = addUploadPrefix(img);
-          return getOptimizedImagePaths(imgPath);
-        });
-        
+        // Lists show one photo per product; the gallery's variants come with the product page
         const transformedProduct = {
           ...product, // product is already a plain object due to .lean()
+          // cards show a short snippet; the full text is on the product page
+          description: typeof product.description === 'string' ? product.description.replace(/<[^>]*>/g, '').slice(0, 240) : product.description,
           image: mainImagePath,
           images: (product.images || []).map(img => addUploadPrefix(img)),
           // Add optimized image paths for frontend
           optimizedImage: optimizedMainImage,
-          optimizedImages: optimizedImages,
           // Handle populated category fields (they're already plain objects from .lean())
           mainCategoryName: product.mainCategory?.[0]?.name || '',
           subCategoryName: product.subCategory?.[0]?.name || '',
@@ -512,7 +517,7 @@ const getProductById = async (req, res) => {
     if (isValidObjectId) {
       // ⚡ OPTIMIZED: Try database lookup with field selection
       product = await Product.findById(productId)
-        .select('title description price originalPrice discount image images video category mainCategory subCategory brand tags rating stock vendor slug metaTitle metaDescription seoKeywords altText canonicalUrl views hasSizes availableSizes sizeStock wholesaleAvailable wholesaleContact wholesalePricing shipping')
+        .select('title description price originalPrice discount image images video category mainCategory subCategory brand tags rating reviewCount stock vendor slug metaTitle metaDescription seoKeywords altText canonicalUrl views hasSizes availableSizes sizeStock wholesaleAvailable wholesaleContact wholesalePricing shipping specifications features sku promotion.name promotion.endsAt')
         .populate('vendor', 'businessName email contactPhone rating')
         .populate('mainCategory', 'name')
         .populate('subCategory', 'name')
@@ -565,7 +570,7 @@ const getProduct = async (req, res) => {
     if (isValidObjectId) {
       // ⚡ OPTIMIZED: Try by ID first with field selection
       product = await Product.findById(identifier)
-        .select('title description price originalPrice discount image images video category mainCategory subCategory brand tags rating stock vendor slug metaTitle metaDescription seoKeywords altText canonicalUrl views hasSizes availableSizes sizeStock wholesaleAvailable wholesaleContact wholesalePricing shipping')
+        .select('title description price originalPrice discount image images video category mainCategory subCategory brand tags rating reviewCount stock vendor slug metaTitle metaDescription seoKeywords altText canonicalUrl views hasSizes availableSizes sizeStock wholesaleAvailable wholesaleContact wholesalePricing shipping specifications features sku promotion.name promotion.endsAt')
         .populate('vendor', 'businessName email contactPhone rating')
         .populate('mainCategory', 'name slug')
         .populate('subCategory', 'name slug')
@@ -576,7 +581,7 @@ const getProduct = async (req, res) => {
     } else {
       // ⚡ OPTIMIZED: Try by slug with field selection
       product = await Product.findOne({ slug: identifier })
-        .select('title description price originalPrice discount image images video category mainCategory subCategory brand tags rating stock vendor slug metaTitle metaDescription seoKeywords altText canonicalUrl views hasSizes availableSizes sizeStock wholesaleAvailable wholesaleContact wholesalePricing shipping')
+        .select('title description price originalPrice discount image images video category mainCategory subCategory brand tags rating reviewCount stock vendor slug metaTitle metaDescription seoKeywords altText canonicalUrl views hasSizes availableSizes sizeStock wholesaleAvailable wholesaleContact wholesalePricing shipping specifications features sku promotion.name promotion.endsAt')
         .populate('vendor', 'businessName email contactPhone rating')
         .populate('mainCategory', 'name slug')
         .populate('subCategory', 'name slug')
@@ -950,6 +955,8 @@ const updateProduct = async (req, res) => {
   try {
     const productId = req.params.id;
     let updates = { ...req.body };
+    delete updates.rating; // computed from reviews
+    delete updates.reviewCount;
 
     console.log('🔄 [PRODUCT UPDATE] Starting product update for ID:', productId);
     console.log('🔄 [PRODUCT UPDATE] Raw updates received:', updates);
@@ -1336,7 +1343,7 @@ const getFeaturedProducts = async (req, res) => {
       isActive: true,
       stock: { $gt: 100, $lt: 200 }  // Filter products with stock between 100 and 200
     })
-    .sort({ soldCount: -1, 'ratings.average': -1 })
+    .sort({ soldCount: -1, rating: -1, reviewCount: -1 })
     .limit(limit)
     .lean();
 
@@ -1359,7 +1366,9 @@ const getFeaturedProducts = async (req, res) => {
 // Search products
 const searchProducts = async (req, res) => {
   try {
-    const { q: query, sort, category, minPrice, maxPrice } = req.query;
+    const { sort, category, minPrice, maxPrice } = req.query;
+    // Admin pickers send ?query=, the shop sends ?q=
+    const query = String(req.query.q || req.query.query || '').trim();
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 20;
     const skip = (page - 1) * limit;
@@ -1373,15 +1382,17 @@ const searchProducts = async (req, res) => {
       });
     }
 
+    const queryRegex = new RegExp(escapeRegex(String(query).slice(0, 80)), 'i');
+
     // Build search filter - only search string fields, not ObjectId references
     let filter = {
       isActive: true,
       $or: [
-        { title: new RegExp(query, 'i') },
-        { description: new RegExp(query, 'i') },
-        { brand: new RegExp(query, 'i') },
-        { keywords: { $in: [new RegExp(query, 'i')] } },
-        { tags: { $in: [new RegExp(query, 'i')] } }
+        { title: queryRegex },
+        { description: queryRegex },
+        { brand: queryRegex },
+        { keywords: { $in: [queryRegex] } },
+        { tags: { $in: [queryRegex] } }
       ]
     };
 
@@ -1412,7 +1423,7 @@ const searchProducts = async (req, res) => {
           sortOption = { title: 1 };
           break;
         case 'rating':
-          sortOption = { 'ratings.average': -1 };
+          sortOption = { rating: -1, reviewCount: -1 };
           break;
         case 'newest':
         default:
@@ -1429,7 +1440,7 @@ const searchProducts = async (req, res) => {
     try {
       const Category = require('../models/Category');
       const matchingCategories = await Category.find({
-        name: new RegExp(query, 'i')
+        name: queryRegex
       }).select('_id');
       categoryIds = matchingCategories.map(cat => cat._id);
       console.log('🔍 [SEARCH] Found matching category IDs:', categoryIds.length);
@@ -1727,7 +1738,7 @@ const getPremiumProducts = async (req, res) => {
       isActive: true,
       stock: { $lt: 50 }
     })
-    .sort({ price: -1, 'ratings.average': -1 }) // Sort by price descending and then by rating
+    .sort({ price: -1, rating: -1, reviewCount: -1 }) // Sort by price descending and then by rating
     .limit(limit)
     .lean();
 

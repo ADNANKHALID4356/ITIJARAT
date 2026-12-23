@@ -1,8 +1,15 @@
-// Simple API Server for Vercel Deployment
-// FIXED: Await MongoDB connection before handling requests
+// International Tijarat API server
+// Load environment first so every module below sees the configured values.
+require('dotenv').config();
+
+// Logs: personal data and secrets are masked everywhere, and in production
+// only warnings and errors are written (LOG_LEVEL=info or debug for more).
+// Crashes and unhandled promise rejections are reported (see services/errorReporter.js).
+require('./utils/logRedaction').installLogging();
+const { reportError, installProcessHandlers } = require('./services/errorReporter');
+installProcessHandlers();
 
 const express = require('express');
-const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const cacheService = require('./services/cacheService');
@@ -12,7 +19,6 @@ const { purgeCloudflareUrls } = require('./services/cloudflarePurge');
 const compressionMiddleware = require('./middleware/compression');
 const cacheHeaders = require('./middleware/cacheHeaders');
 
-const dotenv = require('dotenv');
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
@@ -32,8 +38,32 @@ const FeaturedProducts = require('./models/FeaturedProducts');
 const HomepageBanner = require('./models/HomepageBanner');
 const PremiumProducts = require('./models/PremiumProducts');
 const Category = require('./models/Category');
+const Product = require('./models/Product');
+
+const { applySecurity, mongoSanitize } = require('./middleware/security');
 
 const app = express();
+
+// Security headers, CORS allowlist and rate limiting - before anything else.
+applySecurity(app);
+
+// Only serve safe media types from /uploads, sandboxed (blocks stored XSS).
+const { uploadGuard } = require('./middleware/uploadGuard');
+app.use('/uploads', uploadGuard);
+
+// Products without an image default to "placeholder-image.jpg" (schema
+// default), which several components resolve under /uploads/products/.
+// Serve the frontend's placeholder there instead of a 404.
+const PLACEHOLDER_CANDIDATES = [
+  path.join(__dirname, '../frontend/dist/placeholder-image.jpg'),
+  path.join(__dirname, '../frontend/public/placeholder-image.jpg'),
+];
+app.get(['/uploads/placeholder-image.jpg', '/uploads/products/placeholder-image.jpg'], (req, res, next) => {
+  const file = PLACEHOLDER_CANDIDATES.find((p) => fs.existsSync(p));
+  if (!file) return next();
+  res.set('Cache-Control', 'public, max-age=86400');
+  res.sendFile(file);
+});
 
 // Upload directory configuration
 const UPLOAD_DIRS = {
@@ -44,6 +74,7 @@ const UPLOAD_DIRS = {
     profiles: 'profiles',
     homepageCategories: 'homepage-categories',
     homepageCards: 'homepage-cards',
+    heroCards: 'hero-cards',
     wholesaleSuppliers: 'wholesale-suppliers',
     qrCodes: 'qr-codes',
     paymentReceipts: 'payment-receipts',
@@ -80,6 +111,9 @@ app.use(compressionMiddleware);
 
 // Apply cache headers SECOND (before serving static files)
 app.use(cacheHeaders);
+
+// Express 4's type list has no AVIF, so it was sent as a generic download
+express.static.mime.define({ 'image/avif': ['avif'] });
 
 // Serve homepage category images with optimized settings (both root and backend)
 app.use('/uploads/homepage-categories', express.static(path.join(ROOT_UPLOADS_PATH, 'homepage-categories'), {
@@ -123,21 +157,11 @@ app.use('/uploads/qr-codes', express.static(path.join(UPLOADS_ABSOLUTE_PATH, 'qr
     lastModified: true
 }));
 
-// Serve payment receipt images
-app.use('/uploads/payment-receipts', express.static(path.join(UPLOADS_ABSOLUTE_PATH, 'payment-receipts'), {
-    fallthrough: true,
-    maxAge: '365d',
-    immutable: true,
-    etag: true,
-    lastModified: true
-}));
+// Payment receipts are private: see GET /api/orders/:id/receipt (uploadGuard blocks the folder)
 
 // Fix any misplaced product images
 const fixProductImages = require('./utils/fixProductImages');
 fixProductImages();
-
-// CORS Configuration - MUST be before static file serving
-const constants = require('./config/constants');
 
 // CORS headers for all upload routes - BEFORE static middleware
 app.use(['/uploads', '/uploads/products', '/uploads/used-products', '/uploads/vendor-logos', '/uploads/homepage-categories', '/uploads/homepage-cards', '/uploads/properties', '/uploads/qr-codes', '/uploads/payment-receipts', '/uploads/banner-slides', '/uploads/site-branding'], (req, res, next) => {
@@ -187,17 +211,6 @@ Object.entries(UPLOAD_DIRS).forEach(([key, dir]) => {
     }
 });
 
-const corsOptions = {
-  origin: constants.ALLOWED_ORIGINS,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'Cache-Control', 'x-admin-token', 'x-admin-impersonation'],
-  exposedHeaders: ['Content-Range', 'X-Content-Range'],
-  credentials: true,
-  maxAge: 86400
-};
-
-dotenv.config();
-
 // CRITICAL: Import all models at the top for serverless
 const User = require('./models/User');
 const Property = require('./models/Property');
@@ -244,52 +257,11 @@ const wholesaleRoutes = require('./routes/wholesale');
 const paymentAccountRoutes = require('./routes/paymentAccountRoutes');
 const siteSettingsRoutes = require('./routes/siteSettingsRoutes');
 
-// ...existing code...
-
-// Basic middleware
-const allowedOrigins = [
-  'https://it-3rd-5tgl.vercel.app',
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  'http://localhost:3000',
-  'http://localhost:3001',
-  'http://localhost:5000'
-];
-
-// Enhanced CORS configuration
-app.use(cors({
-  origin: function (origin, callback) {
-    // allow requests with no origin (like mobile apps or curl requests)
-    if (!origin) return callback(null, true);
-    if (allowedOrigins.indexOf(origin) === -1) {
-      console.log('⚠️ Blocked request from:', origin);
-      return callback(null, true); // Changed to true for development
-    }
-    return callback(null, true);
-  },
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: [
-    'Origin', 
-    'X-Requested-With', 
-    'Content-Type', 
-    'Accept', 
-    'Authorization', 
-    'Cache-Control',
-    'X-Auth-Token',
-    'x-admin-token',
-    'x-admin-impersonation'
-  ],
-  exposedHeaders: ['Content-Range', 'X-Content-Range'],
-  maxAge: 86400
-}));
-
-// Compression is now applied via custom middleware at the top
-
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
-
-// ...existing code...
+// Body parsing. File uploads go through multer (multipart), so JSON bodies
+// never need to be large; a small cap limits memory-exhaustion attacks.
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+app.use(mongoSanitize);
 
 // CRITICAL FIX: Enhanced connection state management for serverless
 let isConnected = false;
@@ -355,51 +327,19 @@ const connectToDatabase = async () => {
 };
 
 // ENHANCED: Middleware to ensure database connection before any database operation
+// Fast path: when connected (the normal case) this is a single property check.
 const ensureConnection = async (req, res, next) => {
-  const startTime = Date.now();
-  let connectionTime;
-  
+  if (mongoose.connection.readyState === 1) return next();
+
   try {
-    console.log('🔍 [ensureConnection] Starting connection check...');
-    console.log('📊 Current mongoose readyState:', mongoose.connection.readyState);
-    
-    // Only attempt connection if not already connected
-    if (mongoose.connection.readyState !== 1) {
-      console.log('🔄 Connection not ready, attempting reconnection...');
-      await connectToDatabase();
-    }
-    
-    // Set timeout for connection check
-    const timeoutPromise = new Promise((_, reject) => {
-      setTimeout(() => reject(new Error('Connection check timeout after 10 seconds')), 10000);
-    });
-    
-    // Wait for connection with timeout
-    await Promise.race([
-      new Promise((resolve) => {
-        if (mongoose.connection.readyState === 1) resolve();
-        mongoose.connection.once('connected', resolve);
-      }),
-      timeoutPromise
-    ]);
-    
-    connectionTime = Date.now() - startTime;
-    console.log(`✅ [ensureConnection] Database ready in ${connectionTime}ms`);
-    console.log('🗄️ Connected to:', mongoose.connection.name);
+    await connectToDatabase();
     return next();
-    
   } catch (error) {
-    connectionTime = Date.now() - startTime;
-    console.error(`❌ [ensureConnection] Failed after ${connectionTime}ms:`, error.message);
-    
+    console.error('❌ [ensureConnection] Database unavailable:', error.message);
     if (!res.headersSent) {
-      return res.status(500).json({ 
+      return res.status(503).json({
         success: false,
-        error: 'Database connection failed',
-        message: error.message,
-        timestamp: new Date().toISOString(),
-        duration: `${connectionTime}ms`,
-        connectionState: mongoose.connection.readyState
+        message: 'Service temporarily unavailable. Please try again shortly.'
       });
     }
   }
@@ -613,7 +553,14 @@ app.put('/api/special/premium', authenticateAdmin, async (req, res) => {
 // Get products by category for selection
 app.get('/api/special/category/:categoryId', async (req, res) => {
     try {
-        const products = await Product.find({ category: req.params.categoryId });
+        const { categoryId } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(categoryId)) {
+            return res.status(400).json({ message: 'Invalid category ID' });
+        }
+        const products = await Product.find({ category: categoryId })
+            .sort({ createdAt: -1 })
+            .limit(200)
+            .lean();
         res.json(products);
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -664,8 +611,13 @@ app.get('/api/test', (req, res) => {
 });
 
 // CRITICAL: Apply ensureConnection middleware to all database routes
-app.use('/api/cart', ensureConnection, cartRoutes);
-app.use('/api/orders', ensureConnection, orderRoutes);
+// Discount campaigns: keep prices current (see services/promotions.js)
+const { promotionsHeartbeat, promotionsBeforeOrder, startPromotionScheduler } = require('./services/promotions');
+// Back-in-stock and price-drop alerts (see services/productAlerts.js)
+const { alertsHeartbeat, startAlertScheduler } = require('./services/productAlerts');
+const ORDER_CREATE_PATHS = new Set(['/', '/create', '/with-receipt']);
+app.use('/api/cart', ensureConnection, promotionsHeartbeat, cartRoutes);
+app.use('/api/orders', ensureConnection, (req, res, next) => (req.method === 'POST' && ORDER_CREATE_PATHS.has(req.path) ? promotionsBeforeOrder(req, res, next) : next()), orderRoutes);
 
 // CRITICAL: Mount specific vendor routes BEFORE general vendor routes
 app.use('/api/vendors/products', ensureConnection, vendorProductRoutes);
@@ -683,6 +635,8 @@ app.use('/api/email-verification', ensureConnection, emailVerificationRoutes);
 app.use('/api/newsletter', ensureConnection, newsletterRoutes);
 app.use('/api/admin/management', ensureConnection, adminManagementRoutes);
 app.use('/api/admin/settings', ensureConnection, siteSettingsRoutes);
+app.use('/api/admin/returns', ensureConnection, authenticateAdmin, require('./routes/adminReturnRoutes'));
+app.use('/api/admin/promotions', ensureConnection, authenticateAdmin, require('./routes/adminPromotionRoutes'));
 app.use('/api/settings', ensureConnection, siteSettingsRoutes);
 app.use('/api/admin', ensureConnection, adminAuthRoutes);
 // CRITICAL: Add ALL missing admin routes that were causing 404 errors
@@ -702,15 +656,22 @@ app.use('/api/admin/contacts', ensureConnection, contactAdminRouter); // Admin c
 app.use('/api/contact', ensureConnection, contactPublicRouter); // Public contact routes
 app.use('/api/payment-accounts', ensureConnection, paymentAccountRoutes); // Payment account routes
 app.use('/api/auth', ensureConnection, authRoutes);
-app.use('/api/products', ensureConnection, productRoutes);
+app.use('/api/product-alerts', ensureConnection, require('./routes/productAlertRoutes'));
+app.use('/api/client-errors', require('./routes/clientErrorRoutes'));
+app.use('/api/products', ensureConnection, promotionsHeartbeat, alertsHeartbeat, productRoutes);
+app.use('/api/reviews', ensureConnection, require('./routes/reviewRoutes'));
+app.use('/api/recommendations', ensureConnection, require('./routes/recommendationRoutes'));
+app.use('/api/search', ensureConnection, promotionsHeartbeat, require('./routes/searchRoutes'));
+app.use('/api/special/best-sellers', ensureConnection, require('./routes/bestSellerRoutes'));
 app.use('/api/categories', ensureConnection, categoryRoutes);
 app.use('/api/seo', ensureConnection, seoRoutes);
 // ⚡ OPTIMIZED ROUTE ORDER: Homepage routes - most specific first
 // Place the optimized all-data endpoint FIRST to prevent route conflicts
-app.use('/api/homepage', ensureConnection, require('./routes/homepageOptimized'));
+app.use('/api/homepage', ensureConnection, promotionsHeartbeat, require('./routes/homepageOptimized'));
 app.use('/api/homepage/categories', ensureConnection, require('./routes/homepageCategoryRoutes'));
 app.use('/api/homepage/static-categories', ensureConnection, require('./routes/homepageStaticCategoryRoutes'));
 app.use('/api/homepage/cards', ensureConnection, homepageCardRoutes);
+app.use('/api/homepage/hero-cards', ensureConnection, require('./routes/heroCardRoutes'));
 app.use('/api/banner', ensureConnection, bannerRoutes);
 app.use('/api/homepage/banners', ensureConnection, bannerRoutes);
 
@@ -816,19 +777,24 @@ if (fs.existsSync(frontendDistPath)) {
   console.error('⚠️ Please run "npm run build" in the frontend directory');
 }
 
-// Error handler with enhanced logging
+// Central error handler. Honors HTTP status codes set by body-parser
+// (400 bad JSON, 413 too large), multer, and http-errors; never leaks stack
+// traces or internal messages for 5xx errors.
 app.use((error, req, res, next) => {
-  console.error('🚨 Server error:', {
-    message: error.message,
-    stack: error.stack,
-    path: req.path,
-    method: req.method,
-    timestamp: new Date().toISOString()
-  });
-  res.status(500).json({ 
-    message: 'Internal server error',
-    timestamp: new Date().toISOString(),
-    path: req.path 
+  if (res.headersSent) return next(error);
+
+  let status = error.status || error.statusCode || 500;
+  if (error.name === 'MulterError') status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+  if (error.name === 'CastError') status = 400;
+
+  if (status >= 500) {
+    reportError(error, { method: req.method, path: req.path, status });
+  }
+
+  res.status(status).json({
+    success: false,
+    message: status >= 500 ? 'Internal server error' : (error.expose === false ? 'Bad request' : error.message),
+    path: req.path
   });
 });
 
@@ -913,8 +879,10 @@ const PORT = process.env.PORT || 3001;
 // Always start the server in development, only conditionally in production
 if (!process.env.VERCEL) {
   app.listen(PORT, () => {
-    console.log(`🚀 Server running on port ${PORT}`);
+    process.stdout.write(`🚀 Server running on port ${PORT} (${process.env.NODE_ENV || 'development'})\n`);
   });
+  startPromotionScheduler();
+  startAlertScheduler();
 }
 
 module.exports = app;

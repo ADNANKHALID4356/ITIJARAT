@@ -1,7 +1,7 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { useEffect } from 'react';
-import Footer from '../components/Footer';
 
 const TermsConditionsPage = () => {
   // Scroll to top when component mounts
@@ -197,10 +197,13 @@ const TermsConditionsPage = () => {
               <h2 className="text-3xl font-bold text-gray-900 mb-6">Returns and Refunds</h2>
               <div className="prose prose-lg text-gray-700">
                 <p className="mb-4">
-                  Return and refund policies are determined by individual vendors and may vary by product. Please review the specific return policy for each vendor before making a purchase.
+                  You can ask to return any product bought on International Tijarat within 30 days of delivery, whether it is sold by us or by a seller on our platform. Items must be unused and returned with their original packaging, tags and accessories.
                 </p>
                 <p className="mb-4">
-                  We may facilitate return processes but are not responsible for vendor return policies or decisions.
+                  Returns are requested from the order page. We review each request and email our decision. Approved returns are refunded once the items reach us and pass a quick check: advance payments to the account or wallet they came from, and cash on delivery orders by bank transfer or mobile wallet.
+                </p>
+                <p className="mb-4">
+                  Full details are on our <Link to="/returns" className="font-semibold text-[#5B1830] underline underline-offset-2">Returns and refunds</Link> page.
                 </p>
               </div>
             </section>
@@ -387,7 +390,6 @@ const TermsConditionsPage = () => {
         </div>
       </div>
 
-      <Footer />
     </>
   );
 };

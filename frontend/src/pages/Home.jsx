@@ -1,74 +1,64 @@
 // src/pages/Home.jsx
-import React, { lazy, Suspense } from 'react';
+import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 
-// Critical components - load immediately
 import HeroSection from '../components/HeroSection';
-import CategoryCarousel from '../components/CategoryCarousel';
-import Footer from '../components/Footer';
-
-// Non-critical components - lazy load
-const PremiumProductDisplay = lazy(() => import('../components/PremiumProductDisplay'));
-const AmazonStyleProductDisplay = lazy(() => import('../components/AmazonStyleProductDisplay'));
-const ModernProductGrid = lazy(() => import('../components/ModernProductGrid'));
-
-// Ultra-lightweight skeleton - no heavy animations - Phase 3.4: Reserve space to prevent CLS
-const SectionSkeleton = () => (
-  <div className="w-full py-8 px-4 bg-[#FAF7F3]" style={{ minHeight: '320px' }}>
-    <div className="max-w-7xl mx-auto">
-      <div className="h-6 bg-gray-200 rounded w-32 mb-4"></div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {[1, 2, 3, 4].map(i => (
-          <div key={i} className="bg-white rounded-xl border border-[#E8DED8]" style={{ aspectRatio: '1/1.3', minHeight: '240px' }}></div>
-        ))}
-      </div>
-    </div>
-  </div>
-);
+import HeroCardCarousel, { HeroCardCarouselSkeleton } from '../components/HeroCardCarousel';
+import DynamicHomepageCards from '../components/DynamicHomepageCards';
+import { categoryUrl, CustomerReviews, ProductRow, PromiseRibbon, RowSkeleton } from '../components/home/HomeSections';
+import BestSellers from '../components/home/BestSellers';
+import FeaturedSpotlight from '../components/home/FeaturedSpotlight';
 
 const Home = () => {
-  // Phase 4.3: Balanced caching - refresh quickly for admin changes
-  const { data: homepageData, isLoading } = useQuery({
+  const { data, isPending, isError, refetch } = useQuery({
     queryKey: ['homepage-all'],
-    queryFn: async () => {
-      const { data } = await axios.get('/api/homepage/all-data');
-      return data;
-    },
-    staleTime: 30 * 1000, // 30 seconds - refresh to show admin changes
-    gcTime: 5 * 60 * 1000, // 5 minutes - keep in cache
-    refetchOnWindowFocus: true, // Refetch when user returns
-    refetchOnReconnect: false, // Don't refetch on reconnect
-    // Render immediately with empty data, update when loaded
-    placeholderData: { banners: [], categories: [] }
+    queryFn: async () => (await axios.get('/api/homepage/all-data')).data,
+    staleTime: 30 * 1000, // refresh quickly to show admin changes
+    gcTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true
   });
+
+  const rows = data?.specialProducts || {};
+  const sections = (data?.staticCategories || []).filter((s) => s?.category?.name);
 
   return (
     <div className="min-h-screen bg-[#FAF7F3]">
-      {/* Hero Section - renders immediately with placeholder */}
-      <HeroSection banners={homepageData?.banners || []} />
-      
-      {/* Category Carousel - renders immediately */}
-      <CategoryCarousel categories={homepageData?.categories || []} />
+      <h1 className="sr-only">International Tijarat - Premium Online Shopping in Pakistan</h1>
 
-      {/* Lazy loaded sections - only if data is ready */}
-      {!isLoading && (
-        <>
-          <Suspense fallback={<SectionSkeleton />}>
-            <AmazonStyleProductDisplay staticCategories={homepageData?.staticCategories || []} />
-          </Suspense>
+      <PromiseRibbon />
 
-          <Suspense fallback={<SectionSkeleton />}>
-            <PremiumProductDisplay 
-              premiumProducts={homepageData?.specialProducts?.premium || []}
-              featuredProducts={homepageData?.specialProducts?.featured || []}
-              newArrivals={homepageData?.specialProducts?.newArrivals || []}
-            />
-          </Suspense>
-        </>
-      )}
-      
-      <Footer />
+      {/* Hero: admin-managed card carousel, or the banner slider when no card is live */}
+      {isPending ? <HeroCardCarouselSkeleton />
+        : data?.heroCards?.length > 0 ? <HeroCardCarousel cards={data.heroCards} />
+          : <HeroSection banners={data?.banners || []} hideCards />}
+      <DynamicHomepageCards />
+
+      <div className="home-stack">
+        {isPending && <><RowSkeleton /><RowSkeleton /></>}
+
+        {isError && !data && (
+          <div className="rail rail--light py-12 text-center" role="alert">
+            <p className="text-[#241A1D]">We could not load our products just now.</p>
+            <button type="button" onClick={() => refetch()} className="mt-4 rounded-md bg-[#5B1830] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#350A1B]">Try again</button>
+          </div>
+        )}
+
+        {data && (
+          <>
+            {sections.map((s) => (
+              <ProductRow key={s._id} title={s.category.name} linkTo={categoryUrl(s.category.name)} products={s.selectedProducts} />
+            ))}
+            <BestSellers products={rows.bestSellers} />
+            <FeaturedSpotlight products={rows.featured} />
+            <ProductRow title="The Premium Collection" eyebrow="Hand-picked" subtitle="Our finest pieces, chosen by our team" tone="premium" products={rows.premium} />
+            <ProductRow title="New Arrivals" subtitle="Just added to the shop" products={rows.newArrivals} linkTo="/products" />
+            <CustomerReviews reviews={data.reviews} />
+          </>
+        )}
+      </div>
+
     </div>
   );
 };

@@ -1,12 +1,10 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useCart } from "../contexts/CartContext";
-import { useAuth } from "../contexts/AuthContext";
 import { useNotification } from "../contexts/NotificationContext";
-import { getImageUrl, config } from "../config";
+import { getImageUrl } from "../config";
 
 const CartPage = () => {
-  const [isLoading, setIsLoading] = useState(false);
   const [updatingItemId, setUpdatingItemId] = useState(null);
   const navigate = useNavigate();
   
@@ -16,9 +14,10 @@ const CartPage = () => {
     cartStats, 
     removeFromCart: removeFromCartContext, 
     updateQuantity: updateQuantityContext, 
-    clearCart: clearCartContext 
+    clearCart: clearCartContext,
+    isGuestCart,
+    loading: isLoading
   } = useCart();
-  const { isAuthenticated } = useAuth();
   const { showError } = useNotification();
 
   // All hooks must be defined before any conditional logic
@@ -142,99 +141,6 @@ const CartPage = () => {
     </svg>
   );
 
-  // Show login requirement if not authenticated
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-[#FAF7F3]">
-        {/* Header Section */}
-        <div className="bg-white border-b border-[#E8DED8] shadow-2xs">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
-            <h1 className="text-2xl sm:text-3xl font-display font-bold text-[#241A1D]">Shopping Cart</h1>
-          </div>
-        </div>
-
-        {/* Login Required Content */}
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-          <div className="bg-white rounded-2xl shadow-xs border border-[#E8DED8] p-8 sm:p-12 text-center">
-            {/* Brand Icon Circle */}
-            <div className="w-20 h-20 sm:w-24 sm:h-24 mx-auto mb-6 bg-[#F4E9ED] border border-[#B97855]/30 rounded-full flex items-center justify-center shadow-xs">
-              <svg className="w-10 h-10 sm:w-12 sm:h-12 text-[#5B1830]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-              </svg>
-            </div>
-            
-            <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#241A1D] mb-3">Sign in to see your cart</h2>
-            <p className="text-base sm:text-lg text-[#746B6C] font-body mb-8 max-w-md mx-auto leading-relaxed">
-              Your shopping cart is waiting! Sign in to view your items, access saved selections, and complete your purchase.
-            </p>
-            
-            {/* Action Buttons */}
-            <div className="flex flex-col sm:flex-row justify-center gap-4 mb-8">
-              <button 
-                onClick={() => navigate('/login')}
-                className="bg-[#5B1830] hover:bg-[#350A1B] text-white px-8 py-3.5 rounded-lg transition-all duration-200 font-semibold font-body text-base shadow-xs hover:shadow-md cursor-pointer"
-              >
-                Sign In
-              </button>
-              <button 
-                onClick={() => navigate('/register')}
-                className="bg-white text-[#241A1D] hover:text-[#5B1830] border border-[#D8C9C0] hover:border-[#5B1830] px-8 py-3.5 rounded-lg hover:bg-[#F4E9ED]/50 transition-all duration-200 font-semibold font-body text-base cursor-pointer"
-              >
-                Create Account
-              </button>
-            </div>
-            
-            {/* Continue Shopping Link */}
-            <div className="border-t border-[#E8DED8] pt-6">
-              <Link 
-                to="/" 
-                className="inline-flex items-center text-[#5B1830] hover:text-[#350A1B] font-semibold text-base font-body transition-colors gap-2"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                </svg>
-                Continue Shopping
-              </Link>
-            </div>
-          </div>
-          
-          {/* Trust Features Section */}
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-5">
-            <div className="bg-white rounded-xl shadow-2xs border border-[#E8DED8] p-6 text-center hover:border-[#B97855]/40 transition-colors">
-              <div className="w-12 h-12 mx-auto mb-3 bg-[#F4E9ED] border border-[#B97855]/30 rounded-full flex items-center justify-center">
-                <svg className="w-6 h-6 text-[#5B1830]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                </svg>
-              </div>
-              <h3 className="font-semibold text-[#241A1D] mb-1 font-body">Secure Shopping</h3>
-              <p className="text-xs sm:text-sm text-[#746B6C] font-body">Protected with industry-standard TLS encryption</p>
-            </div>
-            
-            <div className="bg-white rounded-xl shadow-2xs border border-[#E8DED8] p-6 text-center hover:border-[#B97855]/40 transition-colors">
-              <div className="w-12 h-12 mx-auto mb-3 bg-[#EAF4EF] border border-[#23845B]/30 rounded-full flex items-center justify-center">
-                <svg className="w-6 h-6 text-[#23845B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
-                </svg>
-              </div>
-              <h3 className="font-semibold text-[#241A1D] mb-1 font-body">Verified Authentic</h3>
-              <p className="text-xs sm:text-sm text-[#746B6C] font-body">Authentic products with hassle-free returns</p>
-            </div>
-            
-            <div className="bg-white rounded-xl shadow-2xs border border-[#E8DED8] p-6 text-center hover:border-[#B97855]/40 transition-colors">
-              <div className="w-12 h-12 mx-auto mb-3 bg-[#F4E9ED] border border-[#B97855]/30 rounded-full flex items-center justify-center">
-                <svg className="w-6 h-6 text-[#B97855]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4m0 0L7 13m0 0l-2.5 3M7 13l2.5 3m9.5-3v6a2 2 0 01-2 2H9a2 2 0 01-2-2v-6m8 0V9a2 2 0 00-2-2H9a2 2 0 00-2 2v4.01" />
-                </svg>
-              </div>
-              <h3 className="font-semibold text-[#241A1D] mb-1 font-body">Persistent Cart</h3>
-              <p className="text-xs sm:text-sm text-[#746B6C] font-body">Your saved cart syncs seamlessly across devices</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   // Empty Cart Component
   if (cartItems.length === 0) {
     return (
@@ -303,7 +209,6 @@ const CartPage = () => {
     const title = item.productData?.title || item.title;
     const price = item.productData?.price || item.price;
     const image = item.productData?.image || item.image;
-    const currency = item.productData?.currency || item.currency || 'USD';
     
     // Use consistent getImageUrl approach like other working components
     const imageUrl = getImageUrl('products', image);
@@ -546,7 +451,7 @@ const CartPage = () => {
 
               {/* Checkout CTA Button */}
               <button
-                onClick={() => navigate('/checkout')}
+                onClick={() => { localStorage.removeItem('buyNowItem'); navigate('/checkout'); }}
                 disabled={isLoading}
                 className="w-full mt-6 bg-[#5B1830] hover:bg-[#350A1B] text-white py-3.5 px-4 rounded-lg font-bold font-body text-base transition-all duration-200 disabled:opacity-50 shadow-sm hover:shadow-md cursor-pointer flex items-center justify-center gap-2"
               >
@@ -564,6 +469,11 @@ const CartPage = () => {
                   </>
                 )}
               </button>
+              {isGuestCart && (
+                <p className="mt-3 text-center text-sm text-[#6B6163]">
+                  No account needed. <Link to="/login" state={{ from: { pathname: '/cart' } }} className="font-semibold text-[#5B1830] underline-offset-2 hover:underline">Sign in</Link> to keep your cart on every device.
+                </p>
+              )}
 
               {/* Trust & Security Badges */}
               <div className="mt-6 pt-5 border-t border-[#E8DED8] flex items-center justify-center gap-5 text-xs text-[#746B6C] font-body">

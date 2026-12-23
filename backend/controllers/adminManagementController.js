@@ -1,4 +1,5 @@
 const bcrypt = require('bcryptjs');
+const { PASSWORD_RULE, passwordProblem } = require('../utils/passwordPolicy');
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
 
@@ -35,6 +36,10 @@ const createAdmin = async (req, res) => {
         success: false,
         message: 'Name, email, and password are required'
       });
+    }
+
+    if (passwordProblem(password)) {
+      return res.status(400).json({ success: false, message: PASSWORD_RULE });
     }
 
     // Check if email already exists
@@ -153,10 +158,10 @@ const resetAdminPassword = async (req, res) => {
     const { id } = req.params;
     const { newPassword } = req.body;
 
-    if (!newPassword || newPassword.length < 6) {
+    if (passwordProblem(newPassword)) {
       return res.status(400).json({
         success: false,
-        message: 'Password must be at least 6 characters long'
+        message: PASSWORD_RULE
       });
     }
 

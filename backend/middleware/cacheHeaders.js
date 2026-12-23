@@ -2,8 +2,17 @@
 const cacheHeaders = (req, res, next) => {
   const path = req.path;
   
+  // Service worker + manifest must always revalidate, otherwise clients
+  // (and Cloudflare) keep an old worker and never receive fixes.
+  if (path === '/sw.js' || path === '/manifest.json') {
+    res.set({
+      'Cache-Control': 'no-cache, must-revalidate',
+      'CDN-Cache-Control': 'no-store'
+    });
+  }
+
   // Static assets - 1 year cache (immutable with hash-based naming)
-  if (path.match(/\.(js|css|woff2?|ttf|otf|eot)$/)) {
+  else if (path.match(/\.(js|css|woff2?|ttf|otf|eot)$/)) {
     res.set({
       'Cache-Control': 'public, max-age=31536000, immutable',
       'CDN-Cache-Control': 'public, max-age=31536000, immutable', // Cloudflare-specific
@@ -77,7 +86,17 @@ const cacheHeaders = (req, res, next) => {
     });
   }
   
-  // Default - short cache
+  // Extension-less paths are SPA routes (/products/abc, /cart...) that return
+  // index.html. It must never be cached: a stale shell references hashed JS
+  // chunks that no longer exist after a deploy, which renders a blank page.
+  else if (!/\.[a-z0-9]+$/i.test(path)) {
+    res.set({
+      'Cache-Control': 'no-cache, must-revalidate',
+      'Vary': 'Accept-Encoding'
+    });
+  }
+
+  // Other files (manifest, robots.txt, sitemap...) - short cache
   else {
     res.set({
       'Cache-Control': 'public, max-age=3600',

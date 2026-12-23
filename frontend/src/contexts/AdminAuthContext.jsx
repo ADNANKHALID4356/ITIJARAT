@@ -71,7 +71,7 @@ export const AdminAuthProvider = ({ children }) => {
               setAdmin(response.data.data);
               localStorage.setItem('adminData', JSON.stringify(response.data.data));
             }
-          } catch (error) {
+          } catch {
             handleLogout();
           }
         }
@@ -146,6 +146,16 @@ export const AdminAuthProvider = ({ children }) => {
       headers: { 'Content-Type': 'multipart/form-data' }
     }),
     resetSiteLogo: (type) => adminAxios.delete(`/admin/settings/logo/${encodeURIComponent(type)}`),
+    updateCheckoutSettings: (checkout) => adminAxios.put('/admin/settings/checkout', checkout),
+    getReturns: (params = {}) => adminAxios.get('/admin/returns', { params }),
+    decideReturn: (orderId, body) => adminAxios.patch(`/admin/returns/${orderId}`, body),
+    getPromotions: () => adminAxios.get('/admin/promotions'),
+    previewPromotion: (body) => adminAxios.post('/admin/promotions/preview', body),
+    createPromotion: (body) => adminAxios.post('/admin/promotions', body),
+    updatePromotion: (id, body) => adminAxios.put(`/admin/promotions/${id}`, body),
+    deletePromotion: (id) => adminAxios.delete(`/admin/promotions/${id}`),
+    getCategories: () => adminAxios.get('/categories'),
+    searchProducts: (q) => adminAxios.get('/products/search', { params: { q, limit: 10 } }),
     
     // Orders Management
     getAdminOrders: (params = {}) => adminAxios.get('/admin/orders/my-orders', { params }),

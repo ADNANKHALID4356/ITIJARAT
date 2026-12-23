@@ -7,47 +7,38 @@
     "start": "node api.js",
     "dev": "node --watch api.js",
     "build": "npm ci --only=production",
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "prod": "NODE_ENV=production node server.js",
-    "seed": "node scripts/seedDatabase.js",
-    "migrate": "node scripts/migrateDatabase.js",
-    "security-audit": "node security-audit.js",
-    "security-test": "artillery run security-test.yml",
-    "load-test": "artillery run security-test.yml --config.target http://localhost:5000",
-    "test-production": "NODE_ENV=production npm run security-test"
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
+    "prod": "NODE_ENV=production node api.js",
+    "seed": "node scripts/seed-demo.js",
+    "seed:reviews": "node scripts/seed-demo-reviews.js",
+    "test:unit": "node --test \"test/unit/**/*.test.js\"",
+    "test:integration": "node --test --test-concurrency=1 \"test/integration/**/*.test.js\""
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@tailwindcss/vite": "^4.1.4",
     "axios": "^1.11.0",
-    "bcrypt": "^5.1.1",
     "bcryptjs": "^3.0.2",
     "canvas": "^3.1.2",
     "compression": "^1.8.1",
-    "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.6.1",
     "express": "^4.18.0",
     "express-rate-limit": "^8.0.1",
     "express-slow-down": "^2.0.1",
     "express-validator": "^7.3.0",
-    "form-data": "^4.0.4",
     "helmet": "^8.1.0",
-    "http-errors": "^2.0.0",
     "jsonwebtoken": "^9.0.2",
-    "memory-cache": "^0.2.0",
-    "mongoose": "^8.14.0",
+    "mongoose": "^9.13.3",
     "multer": "^1.4.5-lts.2",
     "node-cache": "^5.1.2",
-    "node-fetch": "^3.3.2",
-    "nodemailer": "^6.10.1",
+    "nodemailer": "^10.6.5",
     "redis": "^5.8.1",
-    "sharp": "^0.34.3",
-    "tailwindcss": "^4.1.4"
+    "sharp": "^0.35.6"
   },
   "engines": {
     "node": ">=22.0.0"
-  }
+  },
+  "overrides": {}
 }

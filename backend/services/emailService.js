@@ -1073,16 +1073,22 @@ class EmailService {
    * Send order confirmation email
    */
   async sendOrderConfirmation(email, order) {
+    // Customer-typed text goes into HTML, so it is escaped
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const siteUrl = (process.env.SITE_URL || 'https://internationaltijarat.com').replace(/\/+$/, '');
+    // The private key exists only right after the order is created (see services/orderAccess.js)
+    const key = order.$locals?.accessKey;
+    const orderUrl = `${siteUrl}/order-confirmation/${encodeURIComponent(order.orderNumber)}${key ? `?key=${encodeURIComponent(key)}` : ''}`;
     const orderData = {
       orderNumber: order.orderNumber,
-      customerName: order.name,
+      customerName: esc(order.name),
       customerEmail: order.email,
       items: order.cart || order.items || [],
       totalAmount: order.totalAmount,
       paymentMethod: order.paymentMethod,
       shippingAddress: {
-        address: order.address,
-        city: order.city
+        address: esc(order.address),
+        city: esc(order.city)
       },
       createdAt: order.createdAt || new Date()
     };
@@ -1140,7 +1146,7 @@ class EmailService {
                 <h3>Items Ordered:</h3>
                 ${orderData.items.map(item => `
                   <div class="item">
-                    <strong>${item.title || item.name}</strong><br>
+                    <strong>${esc(item.title || item.name)}</strong><br>
                     Quantity: ${item.quantity} × ${item.price ? `Rs. ${item.price}` : 'Price TBD'} = Rs. ${item.quantity * (item.price || 0)}
                   </div>
                 `).join('')}
@@ -1153,6 +1159,8 @@ class EmailService {
                 <p>${orderData.shippingAddress.address}<br>${orderData.shippingAddress.city}</p>
 
                 <p>We will process your order and keep you updated on its status.</p>
+                <p style="margin:20px 0"><a href="${orderUrl}" style="display:inline-block;padding:12px 22px;background:#5B1830;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:bold">View your order</a></p>
+                <p style="font-size:13px;color:#6B6163">This link is private to you. You can also track the order on our website with your order number and this email address.</p>
                 
                 ${orderData.paymentMethod === 'advance_payment' ? 
                   '<p><strong>Next Steps:</strong> Our team will verify your payment receipt and update your order status within 24 hours.</p>' : 
@@ -1312,6 +1320,113 @@ class EmailService {
       console.error('❌ Failed to send order status update email:', error);
       throw error;
     }
+  }
+
+  /** One-time code for the second step of admin sign-in. */
+  async sendAdminLoginCode(email, code) {
+    if (this.isDevelopmentMode) {
+      // Local development only: there is no mailbox, so the code goes to the server console
+      console.log(`📧 [DEV MODE] Admin sign-in code: ${code}`);
+      return { success: true, developmentMode: true };
+    }
+    const result = await this.transporter.sendMail({
+      from: { name: 'International Tijarat', address: process.env.EMAIL_USER || 'noreply@internationaltijarat.com' },
+      to: email,
+      subject: 'Your admin sign-in code',
+      html: `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#241A1D">
+        <h2 style="color:#5B1830">Admin sign-in code</h2>
+        <p style="font-size:28px;font-weight:bold;letter-spacing:6px">${String(code).replace(/\D/g, '')}</p>
+        <p>It expires in 10 minutes. If you did not try to sign in, change your password now.</p>
+      </body></html>`,
+    });
+    return { success: true, messageId: result.messageId };
+  }
+
+  /** Tells the customer where their return request stands. Text they or an admin typed is escaped. */
+  async sendReturnUpdate(email, order) {
+    const rr = order.returnRequest || {};
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const siteUrl = (process.env.SITE_URL || 'https://internationaltijarat.com').replace(/\/+$/, '');
+    const pkr = (n) => `PKR ${Number(n || 0).toLocaleString('en-PK')}`;
+    const MESSAGES = {
+      requested: ['We have your return request', 'Our team will review it and email you the next step.'],
+      approved: ['Your return is approved', 'Please pack the items in their original packaging. We will contact you to arrange the pickup or tell you where to send them.'],
+      rejected: ['We could not approve your return', 'Please see the note below. Reply to this email if you have questions.'],
+      received: ['We received your return', 'We are checking the items. Your refund follows once the check is complete.'],
+      refunded: ['Your refund has been sent', `We have refunded ${pkr(rr.refundAmount ?? rr.estimatedRefund)}. Depending on your bank or wallet it can take a few working days to appear.`],
+    };
+    const [title, text] = MESSAGES[rr.status] || ['Return update', ''];
+    const items = (rr.items || []).map((i) => `<li>${esc(i.title)} × ${Number(i.quantity)}</li>`).join('');
+    const html = `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#241A1D">
+      <h2 style="color:#5B1830">${esc(title)}</h2>
+      <p>Order <strong>${esc(order.orderNumber)}</strong></p>
+      <p>${esc(text)}</p>
+      ${items ? `<p><strong>Items</strong></p><ul>${items}</ul>` : ''}
+      ${rr.customerNote ? `<p style="background:#F4E9ED;padding:12px;border-radius:6px"><strong>Note from our team:</strong> ${esc(rr.customerNote)}</p>` : ''}
+      <p><a href="${siteUrl}/track-order" style="color:#5B1830">Check your order</a></p>
+      <p style="color:#6B6163;font-size:13px">International Tijarat · 30-day returns</p>
+    </body></html>`;
+
+    if (this.isDevelopmentMode) {
+      console.log(`📧 [DEV MODE] Return update (${rr.status}) for order ${order.orderNumber} would be sent`);
+      return { success: true, developmentMode: true };
+    }
+    const result = await this.transporter.sendMail({
+      from: { name: 'International Tijarat', address: process.env.EMAIL_USER || 'noreply@internationaltijarat.com' },
+      to: email,
+      subject: `${title} - ${order.orderNumber}`,
+      html,
+    });
+    return { success: true, messageId: result.messageId };
+  }
+
+  /**
+   * Sends one plain email ({ to, subject, text or html }). In development mode
+   * (no EMAIL_USER/EMAIL_PASS) it is only logged, so nothing waits on a mail server.
+   */
+  async send({ to, subject, text, html, from }) {
+    if (this.isDevelopmentMode || !this.transporter) {
+      console.log(`📧 [DEV MODE] Email "${subject}" to ${to} would be sent`);
+      return { success: true, developmentMode: true };
+    }
+    const result = await this.transporter.sendMail({
+      from: from || { name: 'International Tijarat', address: process.env.EMAIL_USER },
+      to, subject, text, html,
+    });
+    return { success: true, messageId: result.messageId };
+  }
+
+  /** One back-in-stock or price-drop alert. The product title is escaped. */
+  async sendProductAlert(alert, product) {
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const siteUrl = (process.env.SITE_URL || 'https://internationaltijarat.com').replace(/\/+$/, '');
+    const pkr = (n) => `PKR ${Number(n || 0).toLocaleString('en-PK')}`;
+    const productUrl = `${siteUrl}/product/${product._id}`;
+    const stopUrl = `${siteUrl}/alerts/unsubscribe?token=${encodeURIComponent(alert.token)}`;
+    const back = alert.type === 'back_in_stock';
+    const title = back ? 'It is back in stock' : 'The price has dropped';
+    const line = back
+      ? `<strong>${esc(product.title)}</strong> is available again at ${pkr(product.price)}. Stock can be limited.`
+      : `<strong>${esc(product.title)}</strong> is now ${pkr(product.price)}, down from ${pkr(alert.targetPrice)} when you asked us to tell you.`;
+    const html = `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#241A1D">
+      <h2 style="color:#5B1830">${title}</h2>
+      <p>${line}</p>
+      <p><a href="${productUrl}" style="display:inline-block;background:#5B1830;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold">View the product</a></p>
+      <p style="color:#6B6163;font-size:13px">You get this email once, because you asked for it on our website. <a href="${stopUrl}" style="color:#6B6163">Unsubscribe from alerts</a>.<br>International Tijarat</p>
+    </body></html>`;
+
+    if (this.isDevelopmentMode) {
+      console.log(`📧 [DEV MODE] Product alert (${alert.type}) for product ${product._id} would be sent`);
+      return { success: true, developmentMode: true };
+    }
+    const result = await this.transporter.sendMail({
+      from: { name: 'International Tijarat', address: process.env.EMAIL_USER || 'noreply@internationaltijarat.com' },
+      to: alert.email,
+      subject: `${title}: ${String(product.title).slice(0, 80)}`,
+      html,
+      headers: { 'List-Unsubscribe': `<${stopUrl}>` },
+    });
+    return { success: true, messageId: result.messageId };
   }
 }
 

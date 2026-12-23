@@ -1,19 +1,15 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { useCart } from '../contexts/CartContext';
-import { useAuth } from '../contexts/AuthContext';
 import ProductService from '../services/productService';
-import { getApiUrl, getImageUrl } from '../config';
+import { getApiUrl } from '../config';
 import EnhancedProductCard from '../components/EnhancedProductCard';
 import ShopProductCard from '../components/ShopProductCard';
 import { getCanonicalUrl, generateBreadcrumbs } from '../utils/seoHelpers';
 import { getCollectionSchema, getBreadcrumbSchema } from '../utils/schemaGenerator';
 
 const AllProductsPage = () => {
-    const navigate = useNavigate();
   const { addToCart, cartItems, loading: cartLoading } = useCart();
-  const { user } = useAuth();
   
   // State for products from backend API with pagination
   const [products, setProducts] = useState([]);
@@ -27,8 +23,7 @@ const AllProductsPage = () => {
   
   // State for UI interactions
   const [addingToCart, setAddingToCart] = useState({});
-  const [errorMessages, setErrorMessages] = useState({});
-  const [wishlist, setWishlist] = useState(new Set());
+  const [, setErrorMessages] = useState({});
   
   // Infinite scroll refs
   const observer = useRef();
@@ -193,51 +188,6 @@ const AllProductsPage = () => {
       setAddingToCart(prev => ({ ...prev, [product._id]: false }));
     }
   };
-
-  // Handle buy now with authentication check
-  const handleBuyNow = async (product, quantity = 1, selectedSize = null) => {
-    try {
-      // Check if user is authenticated first
-      if (!user) {
-        // Redirect to login if not authenticated
-        navigate('/login');
-        return;
-      }
-
-      // Store product in localStorage for buy now checkout
-      // IMPORTANT: Use standardized structure matching cart items
-      const buyNowItem = {
-        quantity: quantity,
-        selectedSize: selectedSize || null,
-        productData: {
-          _id: product._id,
-          title: product.title,
-          name: product.title,
-          price: product.price,
-          image: product.image || (product.images?.[0] || null),
-          images: product.images || [],
-          stock: product.stock || 0,
-          shipping: product.shipping || 0,
-          vendor: product.vendor,
-          currency: product.currency || 'USD',
-          discount: product.discount || 0,
-          description: product.description || '',
-          mainCategory: product.mainCategory,
-          subCategory: product.subCategory,
-          category: product.category
-        }
-      };
-      
-      console.log('✅ Buy Now item structured (AllProductsPage):', buyNowItem);
-      localStorage.setItem('buyNowItem', JSON.stringify(buyNowItem));
-      
-      // Navigate directly to checkout, skipping cart page
-      navigate('/checkout');
-    } catch (error) {
-      console.error('Buy now error:', error);
-    }
-  };
-
   // Helper function to check if product is in cart and get quantity
   const getCartItemQuantity = (productId) => {
     // Safety check: ensure cartItems exists and is an array
@@ -262,17 +212,6 @@ const AllProductsPage = () => {
     return quantity > 0;
   };
 
-  const handleToggleWishlist = (productId) => {
-    setWishlist(prev => {
-      const newWishlist = new Set(prev);
-      if (newWishlist.has(productId)) {
-        newWishlist.delete(productId);
-      } else {
-        newWishlist.add(productId);
-      }
-      return newWishlist;
-    });
-  };
 
   // Since we're now doing server-side filtering and sorting, 
   // we can use the products directly from the API
@@ -295,12 +234,12 @@ const AllProductsPage = () => {
       'premium products',
       'fast delivery'
     ],
-    canonicalUrl: getCanonicalUrl('/products/all'),
+    canonicalUrl: getCanonicalUrl('/products'),
     openGraph: {
       title: 'All Products | International Tijarat',
       description: `Shop from ${totalProducts > 0 ? totalProducts : 'thousands of'} premium products with fast delivery and best prices.`,
       type: 'website',
-      url: getCanonicalUrl('/products/all'),
+      url: getCanonicalUrl('/products'),
       images: products.length > 0 && products[0].image ? [
         {
           url: products[0].image,
@@ -440,6 +379,7 @@ const AllProductsPage = () => {
               {/* Category Filter */}
               <div className="w-full sm:w-[180px] relative">
                 <select 
+                  aria-label="Filter by category"
                   value={filters.category}
                   onChange={(e) => handleCategoryChange(e.target.value)}
                   className="w-full appearance-none px-3 py-2 pr-8 border border-[#E8DED8] rounded-lg bg-white text-[#241A1D] text-sm font-medium focus:ring-2 focus:ring-[#5B1830] focus:border-[#5B1830] transition-all shadow-sm hover:border-[#D8C9C0] cursor-pointer"
@@ -461,6 +401,7 @@ const AllProductsPage = () => {
               {/* Sort Dropdown */}
               <div className="w-full sm:w-[180px] relative">
                 <select 
+                  aria-label="Sort products"
                   value={filters.sortBy}
                   onChange={(e) => handleSortChange(e.target.value)}
                   className="w-full appearance-none px-3 py-2 pr-8 border border-[#E8DED8] rounded-lg bg-white text-[#241A1D] text-sm font-medium focus:ring-2 focus:ring-[#5B1830] focus:border-[#5B1830] transition-all shadow-sm hover:border-[#D8C9C0] cursor-pointer"
@@ -492,12 +433,9 @@ const AllProductsPage = () => {
               <ShopProductCard
                 product={product}
                 onAddToCart={handleAddToCart}
-                onBuyNow={handleBuyNow}
                 cartQuantity={getCartItemQuantity(product._id)}
                 isInCart={isProductInCart(product._id)}
                 isAddingToCart={addingToCart[product._id] || false}
-                isFavorite={wishlist.has(product._id)}
-                onFavoriteToggle={handleToggleWishlist}
               />
             </div>
           ))}

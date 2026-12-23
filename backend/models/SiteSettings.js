@@ -20,6 +20,16 @@ const siteSettingsSchema = new mongoose.Schema(
       type: String,
       default: ''
     },
+    // Checkout options the admin controls (see services/checkoutSettings.js)
+    // Pay before dispatch by bank transfer or mobile wallet, with a receipt
+    advancePayment: {
+      enabled: { type: Boolean, default: true }
+    },
+    cashOnDelivery: {
+      enabled: { type: Boolean, default: false },
+      // Highest order total (PKR) that may be paid on delivery; 0 means no limit
+      maxOrderTotal: { type: Number, default: 0, min: 0 }
+    },
     updatedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Admin',

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { MIN_PASSWORD_LENGTH, PASSWORD_RULE, passwordProblem } from '../../utils/passwordPolicy';
 import { 
   UserPlus, 
   Shield, 
@@ -64,8 +65,8 @@ const AdminManagement = () => {
   const handleCreateAdmin = async (e) => {
     e.preventDefault();
 
-    if (createForm.password.length < 6) {
-      showNotification('Password must be at least 6 characters long', 'error');
+    if (passwordProblem(createForm.password)) {
+      showNotification(PASSWORD_RULE, 'error');
       return;
     }
 
@@ -92,8 +93,8 @@ const AdminManagement = () => {
       return;
     }
 
-    if (passwordForm.newPassword.length < 6) {
-      showNotification('Password must be at least 6 characters long', 'error');
+    if (passwordProblem(passwordForm.newPassword)) {
+      showNotification(PASSWORD_RULE, 'error');
       return;
     }
 
@@ -405,7 +406,7 @@ const AdminManagement = () => {
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-                <p className="text-xs text-gray-500 mt-1">Minimum 6 characters</p>
+                <p className="text-xs text-gray-500 mt-1">Minimum {MIN_PASSWORD_LENGTH} characters</p>
               </div>
 
               <div className="flex space-x-3">

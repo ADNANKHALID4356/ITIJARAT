@@ -276,6 +276,9 @@ const getSplitOrderDetails = async (req, res) => {
       orderNumber: mainOrder.orderNumber,
       paymentMethod: mainOrder.paymentMethod,
       paymentReceipt: mainOrder.paymentReceipt,
+      paymentVerified: Boolean(mainOrder.paymentVerified),
+      paymentStatus: mainOrder.paymentStatus,
+      paymentVerifiedAt: mainOrder.paymentVerifiedAt,
       hasPaymentReceipt: !!mainOrder.paymentReceipt
     });
 
@@ -419,7 +422,10 @@ const getSplitOrderDetails = async (req, res) => {
             address: parentOrder.address,
             city: parentOrder.city,
             paymentMethod: parentOrder.paymentMethod,
-            paymentReceipt: parentOrder.paymentReceipt
+            paymentReceipt: parentOrder.paymentReceipt,
+            paymentVerified: Boolean(parentOrder.paymentVerified),
+            paymentStatus: parentOrder.paymentStatus,
+            paymentVerifiedAt: parentOrder.paymentVerifiedAt
           },
           parts: [],
           isSplit: false,
@@ -485,7 +491,10 @@ const getSplitOrderDetails = async (req, res) => {
           address: displayOrder.address,
           city: displayOrder.city,
           paymentMethod: displayOrder.paymentMethod,
-          paymentReceipt: displayOrder.paymentReceipt
+          paymentReceipt: displayOrder.paymentReceipt,
+          paymentVerified: Boolean(displayOrder.paymentVerified),
+          paymentStatus: displayOrder.paymentStatus,
+          paymentVerifiedAt: displayOrder.paymentVerifiedAt
         },
         parts: [],
         isSplit: false,
@@ -557,7 +566,10 @@ const getSplitOrderDetails = async (req, res) => {
           address: displayOrder.address,
           city: displayOrder.city,
           paymentMethod: displayOrder.paymentMethod,
-          paymentReceipt: displayOrder.paymentReceipt
+          paymentReceipt: displayOrder.paymentReceipt,
+          paymentVerified: Boolean(displayOrder.paymentVerified),
+          paymentStatus: displayOrder.paymentStatus,
+          paymentVerifiedAt: displayOrder.paymentVerifiedAt
         },
         parts: [],
         isSplit: false,
@@ -881,7 +893,10 @@ const getSplitOrderDetails = async (req, res) => {
         address: mainOrder.address,
         city: mainOrder.city,
         paymentMethod: mainOrder.paymentMethod,
-        paymentReceipt: mainOrder.paymentReceipt
+        paymentReceipt: mainOrder.paymentReceipt,
+        paymentVerified: Boolean(mainOrder.paymentVerified),
+        paymentStatus: mainOrder.paymentStatus,
+        paymentVerifiedAt: mainOrder.paymentVerifiedAt
       },
       parts: parts,
       isSplit: actuallyHasParts, // Use actual parts detection instead of flag

@@ -3,6 +3,7 @@ import { Upload, RotateCcw, Image as ImageIcon, CheckCircle, AlertCircle } from 
 import { useAdminAuth } from '../../contexts/AdminAuthContext';
 import { useSiteSettings } from '../../contexts/SiteSettingsContext';
 import { getImageUrl } from '../../config';
+import CheckoutSettingsCard from '../../components/admin/CheckoutSettingsCard';
 
 const LOGO_SLOTS = [
   {
@@ -30,7 +31,7 @@ const LOGO_SLOTS = [
     title: 'Browser Favicon',
     description: 'Displayed in browser tabs, bookmarks, and loading screen.',
     recommendation: 'Recommended: Square PNG, ICO, or SVG (64x64px or 128x128px).',
-    defaultSrc: '/IT logo.jpeg',
+    defaultSrc: '/brand/icon-192.png',
     previewBgClass: 'bg-gray-100 border-gray-200',
     imgClass: 'h-12 w-12 object-contain rounded-lg',
     invertDefault: false
@@ -247,6 +248,8 @@ const SiteSettingsPage = () => {
           );
         })}
       </div>
+
+      <CheckoutSettingsCard />
     </div>
   );
 };

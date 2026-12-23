@@ -65,6 +65,10 @@ const LazyImage = ({
 
   const [imageSrc, setImageSrc] = React.useState(getFullUrl(src));
   const [hasError, setHasError] = React.useState(false);
+  // 'cached' = already decoded when mounted (no animation),
+  // 'loading' = show placeholder tone, 'loaded' = fade in once.
+  const [loadState, setLoadState] = React.useState('loading');
+  const imgRef = React.useRef(null);
 
   // Update image source when src prop changes
   React.useEffect(() => {
@@ -72,32 +76,36 @@ const LazyImage = ({
     setHasError(false);
   }, [src]);
 
+  // Images served from the browser cache are complete before paint: show
+  // them immediately instead of replaying the fade on every navigation.
+  React.useLayoutEffect(() => {
+    const img = imgRef.current;
+    setLoadState(img && img.complete && img.naturalWidth > 0 ? 'cached' : 'loading');
+  }, [imageSrc]);
+
+  const handleLoad = (e) => {
+    setLoadState((s) => (s === 'cached' ? s : 'loaded'));
+    if (props.onLoad) props.onLoad(e);
+  };
+
   const handleError = (e) => {
     if (!hasError) {
-      console.warn(`Failed to load image: ${src}`);
       setImageSrc(fallback);
       setHasError(true);
-      
+      setLoadState('loaded');
       if (onError) {
         onError(e);
       }
     }
   };
 
+  const stateClass = loadState === 'loading' ? 'it-img' : loadState === 'loaded' ? 'it-img it-img--in' : '';
+  const imgClassName = [className, stateClass].filter(Boolean).join(' ');
+
   // Generate srcSet for responsive images - use backend data if available
   const generateSrcSet = (baseSrc, sizes, format = '') => {
     if (srcSet) return srcSet; // Use provided srcSet if available
-    
-    // Debug logging
-    if (baseSrc && baseSrc.includes('1764071486387')) {
-      console.log('[LazyImage DEBUG] Product 1764071486387:', {
-        format,
-        hasOptimizedImage: !!optimizedImage,
-        optimizedImage: optimizedImage,
-        baseSrc
-      });
-    }
-    
+
     // If we have optimizedImage data from backend, use it directly
     if (optimizedImage && format) {
       const formatData = optimizedImage[format]; // 'avif' or 'webp'
@@ -126,7 +134,6 @@ const LazyImage = ({
         
         // If we have at least one valid size variant, return the srcset
         if (srcSetParts.length > 0) {
-          console.log(`[LazyImage] Generated srcset for ${format}:`, srcSetParts.join(', '));
           return srcSetParts.join(', ');
         }
       }
@@ -225,7 +232,8 @@ const LazyImage = ({
         <img
           src={imageSrc}
           alt={alt}
-          className={className}
+          ref={imgRef}
+          className={imgClassName}
           width={width}
           height={height}
           srcSet={srcSet}
@@ -233,8 +241,9 @@ const LazyImage = ({
           loading={priority ? 'eager' : 'lazy'}
           fetchpriority={priority ? 'high' : 'auto'}
           decoding="async"
-          onError={handleError}
           {...props}
+          onLoad={handleLoad}
+          onError={handleError}
         />
       </picture>
     );
@@ -245,7 +254,8 @@ const LazyImage = ({
     <img
       src={imageSrc}
       alt={alt}
-      className={className}
+      ref={imgRef}
+      className={imgClassName}
       width={width}
       height={height}
       srcSet={srcSet}
@@ -253,8 +263,9 @@ const LazyImage = ({
       loading={priority ? 'eager' : 'lazy'}
       fetchpriority={priority ? 'high' : 'auto'}
       decoding="async"
-      onError={handleError}
       {...props}
+      onLoad={handleLoad}
+      onError={handleError}
     />
   );
 };

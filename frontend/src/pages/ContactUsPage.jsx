@@ -1,5 +1,7 @@
-import { useState, useEffect, useCallback, useMemo, memo } from "react";
+import { useState, useEffect, useCallback, memo } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { contactAPI } from '../services/contactAPI';
+import { useSiteSettings } from '../contexts/SiteSettingsContext';
 
 // Validation utilities - optimized with memoization
 const validateEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -79,6 +81,9 @@ const FormField = memo(({ label, name, type = "text", required = false, error, p
 ));
 
 const ContactUsPage = () => {
+  const { checkout } = useSiteSettings();
+  const codEnabled = Boolean(checkout?.cashOnDelivery?.enabled);
+  const advanceEnabled = checkout?.advancePayment?.enabled !== false;
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -101,7 +106,7 @@ const ContactUsPage = () => {
     if (!metaDesc) {
       const meta = document.createElement('meta');
       meta.name = 'description';
-      meta.content = 'Contact International Tijarat for 24/7 customer support, business inquiries, and technical assistance. Get help from our expert team.';
+      meta.content = 'Contact International Tijarat by phone or email for help with orders, payments, returns and business enquiries.';
       document.head.appendChild(meta);
     }
   }, []);
@@ -210,13 +215,14 @@ const ContactUsPage = () => {
     </div>
   );
 
-  const FAQItem = ({ question, answer }) => {
-    const [isOpen, setIsOpen] = useState(false);
+  const FAQItem = ({ id, question, answer, startOpen }) => {
+    const [isOpen, setIsOpen] = useState(startOpen);
     
     return (
-      <div className="border border-[#E8DED8] rounded-xl overflow-hidden bg-white hover:border-[#B97855]/40 transition-colors font-body">
+      <div id={id} className="scroll-mt-32 border border-[#E8DED8] rounded-xl overflow-hidden bg-white hover:border-[#B97855]/40 transition-colors font-body">
         <button
           onClick={() => setIsOpen(!isOpen)}
+          aria-expanded={isOpen}
           className="w-full px-6 py-4 text-left flex items-center justify-between hover:bg-[#FAF7F3] transition-colors focus:outline-none cursor-pointer"
         >
           <span className="font-semibold text-sm sm:text-base text-[#241A1D] pr-4">{question}</span>
@@ -253,7 +259,7 @@ const ContactUsPage = () => {
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
       </svg>,
       title: "Phone Support",
-      content: "Speak with our customer service team. Available 24/7 for urgent inquiries.",
+      content: "Speak with our customer service team during business hours.",
       href: "tel:+923005567507",
       linkText: "+92 300 5567507"
     },
@@ -268,27 +274,55 @@ const ContactUsPage = () => {
     },
     {
       icon: <svg className="w-6 h-6 text-[#5B1830]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
       </svg>,
-      title: "Live Chat",
-      content: "Chat with our support team in real-time. Available during business hours.",
-      href: "#",
-      linkText: "Start Live Chat"
+      title: "Track an Order",
+      content: "See the status of your order any time with your order number and email.",
+      href: "/track-order",
+      linkText: "Track your order"
     }
   ];
 
+  // A link such as /contact#faq-returns opens that answer and scrolls to it
+  const { hash } = useLocation();
+  useEffect(() => {
+    const target = hash.startsWith('#faq-') && document.getElementById(hash.slice(1));
+    if (!target) return undefined;
+    // Pictures above can still be loading: keep the answer in view until the page settles,
+    // unless the customer starts scrolling themselves
+    const keep = () => target.scrollIntoView({ block: 'start' });
+    const resize = new ResizeObserver(keep);
+    const stop = () => resize.disconnect();
+    keep();
+    resize.observe(document.body);
+    const timer = setTimeout(stop, 2500);
+    window.addEventListener('wheel', stop, { once: true });
+    window.addEventListener('touchstart', stop, { once: true });
+    return () => { stop(); clearTimeout(timer); window.removeEventListener('wheel', stop); window.removeEventListener('touchstart', stop); };
+  }, [hash]);
+
   const faqs = [
     {
+      id: "faq-shipping",
       question: "What are your shipping policies?",
-      answer: "We offer free standard shipping on orders over PKR 10,000. Standard shipping takes 3-5 business days, while expedited shipping takes 1-2 business days. All orders are processed within 24 hours and tracking information is provided via email."
+      answer: "Shipping is free on orders of PKR 10,000 or more. Standard shipping takes 3-5 business days within Pakistan; delivery to other countries takes longer. Prices are in Pakistani rupees (PKR). We prepare your order once your payment is confirmed, and we email you when its status changes."
     },
     {
+      id: "faq-returns",
       question: "What is your return policy?",
-      answer: "We offer a 30-day return policy for most items in original condition. Items must be unused and in original packaging. Return shipping is free for eligible returns when using our prepaid return labels."
+      answer: "Every product can be returned within 30 days of delivery if it is unused and in its original packaging. Open your order (Track an order, or the link in your order email) and choose Request a return. We email you our decision and the next steps. Full details are on our Returns and refunds page (/returns)."
+    },
+    {
+      id: "faq-payment",
+      question: "How do I pay?",
+      answer: (codEnabled && advanceEnabled ? "At checkout, choose cash on delivery (for addresses in Pakistan) and pay the courier when your order arrives, or pay in advance. "
+        : codEnabled ? "You pay in cash on delivery (for addresses in Pakistan): pay the courier when your order arrives."
+          : "You pay in advance. ")
+        + (advanceEnabled ? "To pay in advance, use EasyPaisa, JazzCash or bank transfer: at checkout you see our account details, make the payment and upload a picture of the receipt. Our team checks the payment, then prepares your order." : "")
     },
     {
       question: "How can I track my order?",
-      answer: "Once your order ships, you'll receive a tracking number via email and SMS. You can also track your order by logging into your account or using our order tracking page with your order number."
+      answer: "We email you when your order status changes. You can also follow your order any time on our Track your order page with your order number and email, or under My orders if you have an account."
     },
     {
       question: "How do I become a business partner?",
@@ -313,8 +347,7 @@ const ContactUsPage = () => {
               "telephone": "+92-300-5567507",
               "contactType": "customer service",
               "email": "support@internationaltijarat.com",
-              "availableLanguage": ["English"],
-              "hoursAvailable": "24/7"
+              "availableLanguage": ["English"]
             }
           }
         })}
@@ -487,15 +520,15 @@ const ContactUsPage = () => {
               <div className="space-y-2.5 text-sm">
                 <div className="flex justify-between">
                   <span className="text-[#746B6C]">Monday - Friday</span>
-                  <span className="font-semibold text-[#241A1D]">9:00 AM - 8:00 PM PST</span>
+                  <span className="font-semibold text-[#241A1D]">9:00 AM - 8:00 PM PKT</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[#746B6C]">Saturday</span>
-                  <span className="font-semibold text-[#241A1D]">10:00 AM - 6:00 PM PST</span>
+                  <span className="font-semibold text-[#241A1D]">10:00 AM - 6:00 PM PKT</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[#746B6C]">Sunday</span>
-                  <span className="font-semibold text-[#241A1D]">12:00 PM - 5:00 PM PST</span>
+                  <span className="font-semibold text-[#241A1D]">12:00 PM - 5:00 PM PKT</span>
                 </div>
               </div>
               <div className="mt-5 p-3.5 bg-[#F4E9ED] border border-[#5B1830]/20 rounded-xl">
@@ -503,28 +536,28 @@ const ContactUsPage = () => {
                   <svg className="w-4 h-4 mr-2 mt-0.5 flex-shrink-0 text-[#5B1830]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
-                  Phone support available 24/7 for urgent inquiries
+                  Messages sent outside business hours are answered on the next working day
                 </p>
               </div>
             </div>
 
-            {/* Quick Stats */}
+            {/* Quick answers: links to the real policies, no unverifiable numbers */}
             <div className="bg-white rounded-2xl shadow-2xs border border-[#E8DED8] p-6">
-              <h3 className="text-base sm:text-lg font-semibold font-display text-[#241A1D] mb-4">Why customers trust us</h3>
-              <div className="space-y-4">
-                <div className="flex items-center">
-                  <div className="text-2xl sm:text-3xl font-display font-bold text-[#5B1830] w-20">24/7</div>
-                  <div className="text-xs sm:text-sm text-[#746B6C]">Customer Support</div>
-                </div>
-                <div className="flex items-center">
-                  <div className="text-2xl sm:text-3xl font-display font-bold text-[#5B1830] w-20">99.5%</div>
-                  <div className="text-xs sm:text-sm text-[#746B6C]">Customer Satisfaction</div>
-                </div>
-                <div className="flex items-center">
-                  <div className="text-2xl sm:text-3xl font-display font-bold text-[#5B1830] w-20">100+</div>
-                  <div className="text-xs sm:text-sm text-[#746B6C]">Countries Served</div>
-                </div>
-              </div>
+              <h3 className="text-base sm:text-lg font-semibold font-display text-[#241A1D] mb-4">Quick answers</h3>
+              <ul className="space-y-1 text-sm">
+                {[
+                  ['/track-order', 'Where is my order?'],
+                  ['/contact#faq-shipping', 'Shipping costs and times'],
+                  ['/returns', 'Returns'],
+                  ['/contact#faq-payment', 'How to pay']
+                ].map(([to, label]) => (
+                  <li key={to}>
+                    <Link to={to} className="flex items-center justify-between rounded-lg px-2 py-2.5 font-semibold text-[#5B1830] hover:bg-[#FAF7F3]">
+                      {label}<span aria-hidden="true">→</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </div>
@@ -540,7 +573,7 @@ const ContactUsPage = () => {
 
           <div className="max-w-3xl mx-auto space-y-3">
             {faqs.map((faq, index) => (
-              <FAQItem key={index} question={faq.question} answer={faq.answer} />
+              <FAQItem key={index} id={faq.id} question={faq.question} answer={faq.answer} startOpen={Boolean(faq.id) && hash === `#${faq.id}`} />
             ))}
           </div>
         </div>

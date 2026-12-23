@@ -5,12 +5,9 @@ const ScrollToTop = () => {
   const { pathname } = useLocation();
 
   useEffect(() => {
-    // Scroll to top when the route changes
-    window.scrollTo({
-      top: 0,
-      left: 0,
-      behavior: 'smooth' // Smooth scrolling animation
-    });
+    // Jump (not animate) to the top on navigation: a smooth scroll would
+    // render the new page mid-way down and then visibly slide it upwards.
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [pathname]);
 
   return null; // This component doesn't render anything

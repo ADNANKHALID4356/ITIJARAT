@@ -1,428 +1,132 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  CreditCard, 
-  Upload, 
-  CheckCircle, 
-  AlertCircle, 
-  QrCode, 
-  Copy, 
-  X,
-  FileText,
-  Camera
-} from 'lucide-react';
-import { getApiUrl, getImageUrl } from '../config';
-import API from '../api.js';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Check, Copy, FileText, Upload } from 'lucide-react';
+import API from '../api';
+import { getImageUrl } from '../config';
+import { formatPKR } from '../utils/pricing';
 
-const AdvancePaymentSection = ({ 
-  onPaymentAccountSelect, 
-  onReceiptUpload, 
-  selectedPaymentAccount, 
-  uploadedReceipt, 
-  totalAmount,
-  errors = {},
-  onValidationChange
-}) => {
-  const [paymentAccounts, setPaymentAccounts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedAccount, setSelectedAccount] = useState(selectedPaymentAccount || null);
-  const [receiptFile, setReceiptFile] = useState(null);
-  const [receiptPreview, setReceiptPreview] = useState(uploadedReceipt || null);
-  const [uploadError, setUploadError] = useState('');
-  const [success, setSuccess] = useState('');
-  const [qrModalOpen, setQrModalOpen] = useState(false);
+const RECEIPT_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+const MAX_RECEIPT_MB = 5;
 
-  // Load active payment accounts
-  useEffect(() => {
-    const loadPaymentAccounts = async () => {
-      try {
-        setLoading(true);
-        const response = await API.get('/payment-accounts/active');
-        if (response.data.success) {
-          const accounts = response.data.data;
-          setPaymentAccounts(accounts);
-          
-          // Auto-select if only one payment method available
-          if (accounts.length === 1) {
-            setSelectedAccount(accounts[0]);
-            onPaymentAccountSelect && onPaymentAccountSelect(accounts[0]);
-          }
-        }
-      } catch (error) {
-        console.error('Error loading payment accounts:', error);
-        setUploadError('Failed to load payment methods');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadPaymentAccounts();
-  }, []); // Remove onPaymentAccountSelect dependency to prevent infinite loop
-
-  // Validate payment selection and receipt upload
-  useEffect(() => {
-    const isValid = selectedAccount && receiptFile;
-    onValidationChange && onValidationChange(isValid);
-  }, [selectedAccount, receiptFile]); // Remove onValidationChange to prevent infinite loop
-
-  const handleAccountSelect = (account) => {
-    setSelectedAccount(account);
-    onPaymentAccountSelect && onPaymentAccountSelect(account);
-    setUploadError('');
+const CopyButton = ({ text, label }) => {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { /* clipboard blocked: the number is on screen to copy by hand */ }
   };
+  return (
+    <button type="button" onClick={copy} aria-label={label} className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#D8C9C0] px-2.5 text-sm font-semibold text-[#5B1830] hover:border-[#5B1830]">
+      {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}{copied ? 'Copied' : 'Copy'}
+    </button>
+  );
+};
 
-  const handleReceiptUpload = (event) => {
-    const file = event.target.files[0];
+/** Checkout payment step: choose an account, transfer the amount, attach the receipt. */
+const AdvancePaymentSection = ({ total, account, receipt, onAccountChange, onReceiptChange, errors }) => {
+  const [fileError, setFileError] = useState('');
+  const { data: accounts, isError, refetch } = useQuery({
+    queryKey: ['payment-accounts'],
+    queryFn: async () => (await API.get('/payment-accounts/active')).data.data || [],
+    staleTime: 5 * 60 * 1000
+  });
+
+  // With a single account there is nothing to choose
+  useEffect(() => {
+    if (accounts?.length === 1 && !account) onAccountChange(accounts[0]);
+  }, [accounts, account, onAccountChange]);
+
+  const preview = useMemo(() => (receipt?.type.startsWith('image/') ? URL.createObjectURL(receipt) : null), [receipt]);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+  const pickFile = (e) => {
+    const file = e.target.files[0];
+    e.target.value = ''; // lets the same file be chosen again
     if (!file) return;
-
-    // Validate file type
-    const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'application/pdf'];
-    if (!validTypes.includes(file.type)) {
-      setUploadError('Please upload a valid image (JPEG, PNG, WebP) or PDF file');
-      return;
-    }
-
-    // Validate file size (5MB)
-    if (file.size > 5 * 1024 * 1024) {
-      setUploadError('File size must be less than 5MB');
-      return;
-    }
-
-    setReceiptFile(file);
-    onReceiptUpload && onReceiptUpload(file);
-    setUploadError('');
-
-    // Create preview for images
-    if (file.type.startsWith('image/')) {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        setReceiptPreview(e.target.result);
-      };
-      reader.readAsDataURL(file);
-    } else {
-      setReceiptPreview('pdf');
-    }
+    if (!RECEIPT_TYPES.includes(file.type)) return setFileError('Please choose a JPG, PNG, WebP or PDF file.');
+    if (file.size > MAX_RECEIPT_MB * 1024 * 1024) return setFileError(`The file must be smaller than ${MAX_RECEIPT_MB} MB.`);
+    setFileError('');
+    onReceiptChange(file);
   };
 
-  const copyAccountNumber = (accountNumber) => {
-    navigator.clipboard.writeText(accountNumber);
-    setSuccess('Account number copied to clipboard!');
-    setTimeout(() => setSuccess(''), 2000);
-  };
-
-  const removeReceipt = () => {
-    setReceiptFile(null);
-    setReceiptPreview(null);
-    onReceiptUpload && onReceiptUpload(null);
-    // Reset file input
-    const fileInput = document.getElementById('receipt-upload');
-    if (fileInput) {
-      fileInput.value = '';
-    }
-  };
-
-  if (loading) {
+  if (isError) {
+    return <p className="text-sm text-[#4B4143]">Payment options could not be loaded. <button type="button" onClick={() => refetch()} className="font-semibold text-[#5B1830] underline">Try again</button></p>;
+  }
+  if (!accounts) return <div className="h-40 animate-pulse rounded-xl bg-[#F3ECE7]" aria-label="Loading payment options" />;
+  if (accounts.length === 0) {
     return (
-      <div className="space-y-4">
-        <div className="animate-pulse">
-          <div className="h-4 bg-gray-200 rounded w-1/4 mb-4"></div>
-          <div className="space-y-3">
-            {[1, 2, 3].map(i => (
-              <div key={i} className="h-20 bg-gray-200 rounded"></div>
-            ))}
-          </div>
-        </div>
-      </div>
+      <p role="alert" className="rounded-xl border border-[#E5C98F] bg-[#FFF8E8] p-4 text-sm text-[#5C4300]">
+        We cannot take payments right now. Please <Link to="/contact" className="font-semibold underline">contact us</Link> and we will help you complete your order.
+      </p>
     );
   }
 
-  if (paymentAccounts.length === 0) {
-    return (
-      <div className="text-center py-8">
-        <AlertCircle className="w-12 h-12 mx-auto text-gray-400 mb-4" />
-        <p className="text-gray-600">No payment methods available at the moment</p>
-        <p className="text-sm text-gray-500 mt-1">Please contact support or try again later</p>
-      </div>
-    );
-  }
+  const receiptError = fileError || errors.receipt;
+  const heading = 'font-body text-base font-bold text-[#241A1D]';
 
   return (
-    <div className="space-y-6">
-      {/* Instructions */}
-      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-        <div className="flex items-start">
-          <div className="flex-shrink-0">
-            <AlertCircle className="w-5 h-5 text-blue-400" />
-          </div>
-          <div className="ml-3">
-            <h3 className="text-sm font-medium text-blue-800">
-              Advance Payment Instructions
-            </h3>
-            <div className="mt-2 text-sm text-blue-700">
-              <ol className="list-decimal list-inside space-y-1">
-                <li>Select a payment method below</li>
-                <li>Transfer PKR {totalAmount?.toFixed(2)} to the selected account</li>
-                <li>Upload a screenshot/photo of your payment receipt</li>
-                <li>Your order will be processed after payment verification</li>
-              </ol>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Success/Error Messages */}
-      {success && (
-        <div className="bg-green-50 border border-green-200 text-green-800 rounded-lg p-3 flex items-center">
-          <CheckCircle className="w-5 h-5 mr-2" />
-          {success}
-        </div>
-      )}
-      
-      {(uploadError || errors.paymentReceipt || errors.selectedPaymentAccount) && (
-        <div className="bg-red-50 border border-red-200 text-red-800 rounded-lg p-3 flex items-center">
-          <AlertCircle className="w-5 h-5 mr-2" />
-          {uploadError || errors.paymentReceipt || errors.selectedPaymentAccount}
-        </div>
-      )}
-
-      {/* Payment Method Selection */}
-      <div>
-        <h3 className="text-lg font-medium text-gray-900 mb-4">
-          {paymentAccounts.length === 1 ? 'Payment Method' : 'Select Payment Method'} <span className="text-red-500">*</span>
-        </h3>
-        
-        <div className="space-y-3">
-          {paymentAccounts.map((account) => (
-            <div
-              key={account._id}
-              className={`relative border rounded-lg p-4 ${paymentAccounts.length > 1 ? 'cursor-pointer' : ''} transition-colors ${
-                selectedAccount?._id === account._id
-                  ? 'border-blue-500 bg-blue-50'
-                  : 'border-gray-200 hover:border-gray-300'
-              }`}
-              onClick={paymentAccounts.length > 1 ? () => handleAccountSelect(account) : undefined}
-            >
-              <div className="flex items-start justify-between">
-                <div className="flex items-start space-x-4 flex-1">
-                  {paymentAccounts.length > 1 && (
-                    <div className="flex items-center">
-                      <input
-                        type="radio"
-                        checked={selectedAccount?._id === account._id}
-                        onChange={() => handleAccountSelect(account)}
-                        className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300"
-                      />
-                    </div>
-                  )}
-                  
-                  <div className="flex-1">
-                    <div className="flex items-center space-x-2 mb-2">
-                      <span className="text-lg">
-                        {account.paymentType === 'JazzCash' ? '📱' : 
-                         account.paymentType === 'EasyPaisa' ? '💳' : '🏦'}
-                      </span>
-                      <h4 className="font-medium text-gray-900">{account.title}</h4>
-                      <span className="text-sm text-gray-500">({account.paymentType})</span>
-                    </div>
-                    
-                    <div className="flex items-center space-x-3 mb-2">
-                      <span className="text-sm text-gray-600">Account:</span>
-                      <span className="font-mono text-sm text-gray-900">{account.accountNumber}</span>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          copyAccountNumber(account.accountNumber);
-                        }}
-                        className="text-blue-600 hover:text-blue-800 p-1"
-                        title="Copy account number"
-                      >
-                        <Copy className="w-3 h-3" />
-                      </button>
-                    </div>
-                    
-                    {account.instructions && (
-                      <p className="text-sm text-gray-600">{account.instructions}</p>
+    <div className="space-y-7">
+      <fieldset>
+        <legend className={heading}>1. Choose where to pay</legend>
+        <div className="mt-3 space-y-2">
+          {accounts.map((a) => {
+            const selected = account?._id === a._id;
+            return (
+              <div key={a._id} className={`rounded-xl border ${selected ? 'border-[#5B1830] ring-1 ring-[#5B1830]' : 'border-[#E0D5CE]'}`}>
+                <label className="flex cursor-pointer items-center gap-3 px-4 py-3.5">
+                  <input type="radio" name="payment-account" checked={selected} onChange={() => onAccountChange(a)} className="h-4 w-4 accent-[#5B1830]" />
+                  <span className="font-semibold text-[#241A1D]">{a.paymentType}</span>
+                  <span className="truncate text-sm text-[#6B6163]">{a.title}</span>
+                </label>
+                {selected && (
+                  <div className="flex flex-col gap-4 border-t border-[#EDE5DF] p-4 sm:flex-row sm:items-start sm:justify-between">
+                    <dl className="min-w-0 space-y-3 text-sm">
+                      <div>
+                        <dt className="text-[#6B6163]">Amount to send</dt>
+                        <dd className="text-xl font-bold text-[#5B1830]">{formatPKR(total)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-[#6B6163]">Account number</dt>
+                        <dd className="mt-1 flex flex-wrap items-center gap-2">
+                          <span className="break-all font-semibold tracking-wide text-[#241A1D]">{a.accountNumber}</span>
+                          <CopyButton text={a.accountNumber} label="Copy account number" />
+                        </dd>
+                      </div>
+                      {a.instructions && <div><dt className="sr-only">Instructions</dt><dd className="text-[#4B4143]">{a.instructions}</dd></div>}
+                    </dl>
+                    {a.qrCode && (
+                      <figure className="shrink-0 text-center">
+                        <img src={getImageUrl('qr-codes', a.qrCode.split(/[/\\]/).pop())} alt={`QR code for ${a.title}`} width="176" height="176" className="mx-auto h-44 w-44 rounded-lg border border-[#E0D5CE] bg-white object-contain p-1" />
+                        <figcaption className="mt-1.5 text-xs text-[#6B6163]">Scan to pay</figcaption>
+                      </figure>
                     )}
                   </div>
-                </div>
-
-                {/* QR Code */}
-                <div className="ml-4">
-                  <div className="flex flex-col items-center space-y-4">
-                    {/* Large QR Code Display */}
-                    <div className="relative group cursor-pointer" onClick={() => setQrModalOpen(true)}>
-                      <img
-                        key={account._id} // Force re-render when account changes
-                        src={getImageUrl('qr-codes', account.qrCode.split(/[/\\]/).pop())}
-                        alt="Payment QR Code"
-                        className="w-48 h-48 md:w-56 md:h-56 object-contain border-4 border-blue-300 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"
-                        onLoad={(e) => {
-                          console.log('✅ QR Code loaded successfully!', e.target.src);
-                        }}
-                        onError={(e) => {
-                          console.error('❌ QR Code image failed to load:', e.target.src);
-                        }}
-                      />
-                      <div className="absolute -top-3 -right-3 bg-blue-500 text-white rounded-full p-3 shadow-lg">
-                        <QrCode className="w-5 h-5" />
-                      </div>
-                    </div>
-                    <div className="text-center">
-                      <p className="text-lg font-semibold text-gray-800 mb-1">Scan QR Code to Pay</p>
-                      <p className="text-sm text-gray-600">Amount: Rs. {totalAmount}</p>
-                      <p className="text-xs text-blue-600 mt-1">Tap QR code for larger view</p>
-                    </div>
-                  </div>
-                </div>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
+        {errors.account && <p role="alert" className="mt-2 text-sm font-medium text-[#B3261E]">{errors.account}</p>}
+      </fieldset>
+
+      <div>
+        <h3 className={heading}>2. Attach your payment receipt</h3>
+        <p className="mt-1 text-sm text-[#6B6163]">A screenshot or photo showing the amount and transaction ID.</p>
+        <label className={`mt-3 flex cursor-pointer items-center gap-4 rounded-xl border-2 border-dashed p-4 focus-within:ring-2 focus-within:ring-[#C49A6C] hover:border-[#5B1830] ${receiptError ? 'border-[#B3261E]' : receipt ? 'border-[#1C6E49]' : 'border-[#CFC2BA]'}`}>
+          <input type="file" accept={RECEIPT_TYPES.join(',')} onChange={pickFile} className="sr-only" aria-label="Payment receipt" />
+          <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#FAF7F3] text-[#5B1830]">
+            {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : receipt ? <FileText className="h-7 w-7" aria-hidden="true" /> : <Upload className="h-7 w-7" aria-hidden="true" />}
+          </span>
+          <span className="min-w-0 text-sm">
+            <span className="block truncate font-semibold text-[#241A1D]">{receipt ? receipt.name : 'Choose a file'}</span>
+            <span className="text-[#6B6163]">{receipt ? 'Attached. Tap to change.' : `JPG, PNG, WebP or PDF, up to ${MAX_RECEIPT_MB} MB`}</span>
+          </span>
+        </label>
+        {receiptError && <p role="alert" className="mt-2 text-sm font-medium text-[#B3261E]">{receiptError}</p>}
       </div>
-
-      {/* Receipt Upload Section */}
-      {selectedAccount && (
-        <div>
-          <h3 className="text-lg font-medium text-gray-900 mb-4">
-            Upload Payment Receipt <span className="text-red-500">*</span>
-          </h3>
-          
-          <div className="border-2 border-dashed border-gray-300 rounded-lg p-6">
-            {!receiptPreview ? (
-              <div className="text-center">
-                <Upload className="mx-auto h-12 w-12 text-gray-400" />
-                <div className="mt-4">
-                  <label htmlFor="receipt-upload" className="cursor-pointer">
-                    <span className="mt-2 block text-sm font-medium text-gray-900">
-                      Upload payment receipt or screenshot
-                    </span>
-                    <span className="mt-1 block text-xs text-gray-500">
-                      PNG, JPG, WebP images up to 5MB
-                    </span>
-                  </label>
-                  <input
-                    id="receipt-upload"
-                    name="receipt-upload"
-                    type="file"
-                    accept="image/*"
-                    onChange={handleReceiptUpload}
-                    className="sr-only"
-                  />
-                </div>
-                <div className="mt-4">
-                  <label
-                    htmlFor="receipt-upload"
-                    className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 cursor-pointer"
-                  >
-                    <Camera className="w-4 h-4 mr-2" />
-                    Choose File
-                  </label>
-                </div>
-              </div>
-            ) : (
-              <div className="text-center">
-                <div className="relative inline-block">
-                  {receiptPreview === 'pdf' ? (
-                    <div className="flex flex-col items-center">
-                      <FileText className="h-20 w-20 text-red-500 mb-2" />
-                      <span className="text-sm font-medium text-gray-900">PDF Receipt</span>
-                      <span className="text-xs text-gray-500">{receiptFile?.name}</span>
-                    </div>
-                  ) : (
-                    <div className="relative">
-                      <img
-                        src={receiptPreview}
-                        alt="Payment Receipt"
-                        className="max-h-40 max-w-full object-contain border border-gray-200 rounded"
-                      />
-                      <button
-                        onClick={removeReceipt}
-                        className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-                
-                <div className="mt-4 flex items-center justify-center space-x-4">
-                  <div className="flex items-center text-green-600">
-                    <CheckCircle className="w-5 h-5 mr-2" />
-                    <span className="text-sm font-medium">Receipt uploaded successfully</span>
-                  </div>
-                  <label
-                    htmlFor="receipt-upload"
-                    className="text-sm text-blue-600 hover:text-blue-800 cursor-pointer"
-                  >
-                    Change file
-                  </label>
-                  <input
-                    id="receipt-upload"
-                    name="receipt-upload"
-                    type="file"
-                    accept="image/*,.pdf"
-                    onChange={handleReceiptUpload}
-                    className="sr-only"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-          
-          <div className="mt-3 text-sm text-gray-600">
-            <p><strong>Tips for better verification:</strong></p>
-            <ul className="list-disc list-inside mt-1 space-y-1">
-              <li>Ensure the amount (PKR {totalAmount?.toFixed(2)}) is clearly visible</li>
-              <li>Include the transaction ID and timestamp if available</li>
-              <li>Make sure the image is clear and not blurry</li>
-            </ul>
-          </div>
-        </div>
-      )}
-
-      {/* Payment Summary */}
-      {selectedAccount && receiptPreview && (
-        <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-          <div className="flex items-center">
-            <CheckCircle className="w-5 h-5 text-green-500 mr-2" />
-            <div>
-              <h4 className="font-medium text-green-800">Payment Details Ready</h4>
-              <p className="text-sm text-green-700 mt-1">
-                Amount: PKR {totalAmount?.toFixed(2)} • Method: {selectedAccount.paymentType} • Receipt: Uploaded
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-    {/* QR Code Modal */}
-    {qrModalOpen && selectedAccount && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-75 p-4" onClick={() => setQrModalOpen(false)}>
-        <div className="bg-white rounded-xl p-6 max-w-md w-full max-h-screen overflow-auto" onClick={e => e.stopPropagation()}>
-          <div className="text-center">
-            <h3 className="text-xl font-bold text-gray-900 mb-4">Payment QR Code</h3>
-            <div className="flex justify-center mb-4">
-              <img
-                src={getImageUrl('qr-codes', selectedAccount.qrCode.split(/[/\\]/).pop())}
-                alt="Payment QR Code"
-                className="w-64 h-64 object-contain border-2 border-blue-200 rounded-lg"
-              />
-            </div>
-            <div className="bg-blue-50 rounded-lg p-4 mb-4">
-              <h4 className="font-semibold text-blue-900 mb-2">{selectedAccount.title}</h4>
-              <p className="text-blue-800">Account: {selectedAccount.accountNumber}</p>
-              <p className="text-lg font-bold text-blue-900 mt-2">Amount: Rs. {totalAmount}</p>
-            </div>
-            <p className="text-sm text-gray-600 mb-4">{selectedAccount.instructions}</p>
-            <button
-              onClick={() => setQrModalOpen(false)}
-              className="w-full bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 px-4 rounded-lg transition-colors duration-200"
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      </div>
-    )}
     </div>
   );
 };

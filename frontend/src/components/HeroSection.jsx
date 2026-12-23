@@ -214,9 +214,9 @@ const HeroSection = ({ banners = [], hideCards = false }) => {
           {(single.title || single.subtitle) && (
             <div className="absolute top-6 left-6 sm:top-12 sm:left-12 lg:top-16 lg:left-16 z-20 max-w-sm sm:max-w-md bg-black/40 backdrop-blur-md px-4 py-3 sm:px-5 sm:py-4 rounded-xl border border-white/15 shadow-xl text-white">
               {single.title && (
-                <h1 className="text-base sm:text-2xl font-bold tracking-wide uppercase font-serif">
+                <h2 className="text-base sm:text-2xl font-bold tracking-wide uppercase font-serif text-white">
                   {single.title}
-                </h1>
+                </h2>
               )}
               {single.subtitle && (
                 <p className="text-xs sm:text-sm text-gray-200 mt-1 line-clamp-2">
@@ -291,7 +291,7 @@ const HeroSection = ({ banners = [], hideCards = false }) => {
                 {(slide.title || slide.subtitle) && (
                   <div className="absolute top-6 left-6 sm:top-12 sm:left-12 lg:top-16 lg:left-16 z-20 max-w-xs sm:max-w-md bg-black/40 backdrop-blur-md px-4 py-3 sm:px-5 sm:py-4 rounded-xl border border-white/15 shadow-xl text-white">
                     {slide.title && (
-                      <h2 className="text-sm sm:text-xl lg:text-2xl font-bold uppercase tracking-wider font-serif">
+                      <h2 className="text-sm sm:text-xl lg:text-2xl font-bold uppercase tracking-wider font-serif text-white">
                         {slide.title}
                       </h2>
                     )}

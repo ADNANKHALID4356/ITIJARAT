@@ -166,9 +166,8 @@ usedProductSchema.index({ user: 1, status: 1 });
 usedProductSchema.index({ price: 1, status: 1 });
 
 // Pre-save middleware to update timestamps
-usedProductSchema.pre('save', function(next) {
+usedProductSchema.pre('save', function() {
   this.updatedAt = Date.now();
-  next();
 });
 
 // Virtual for formatted price

@@ -14,14 +14,14 @@ export const SEO_CONFIG = {
   // Site Information
   SITE_NAME: 'International Tijarat',
   SITE_URL: getSiteUrl(),
-  SITE_DESCRIPTION: 'Shop premium products on International Tijarat - Pakistan\'s leading e-commerce platform. Find electronics, fashion, home goods, and more with secure payment and fast delivery.',
+  SITE_DESCRIPTION: 'International Tijarat - your online marketplace for fragrances, jewellery, watches, home décor and more, with delivery across Pakistan.',
   
   // Default Meta Tags
   DEFAULT_META: {
-    TITLE: 'International Tijarat - Premium E-commerce Marketplace | Global Trade Platform',
-    DESCRIPTION: 'Shop premium products on International Tijarat - Pakistan\'s leading e-commerce platform. Find electronics, fashion, home goods, and more with secure payment and fast delivery.',
+    TITLE: 'International Tijarat - Online Shopping in Pakistan',
+    DESCRIPTION: 'International Tijarat - your online marketplace for fragrances, jewellery, watches, home décor and more, with delivery across Pakistan.',
     KEYWORDS: 'International Tijarat, Pakistan ecommerce, online shopping, premium products, global marketplace, electronics, fashion, home goods',
-    IMAGE: '/og-image.jpg',
+    IMAGE: '/brand/og-image.jpg', // 1200x630; made from the logo, replace with a designed one when available
     TWITTER_CARD: 'summary_large_image'
   },
   
@@ -165,7 +165,7 @@ export const generateCategorySEO = (categoryName, products = [], groupName = nul
       `best ${categoryName.toLowerCase()}`,
       ...SEO_CONFIG.DEFAULT_META.KEYWORDS
     ],
-    canonicalUrl: getCanonicalUrl(`/category/${categorySlug}`),
+    canonicalUrl: getCanonicalUrl(`/category-group/${categorySlug}`),
     openGraph: {
       title: `${categoryName} Products | ${SEO_CONFIG.SITE_NAME}`,
       description: `Shop premium ${categoryName.toLowerCase()} products with fast delivery and best prices.`,
@@ -229,6 +229,14 @@ export const generateProductSEO = (product) => {
       }
     }
   };
+};
+
+/** Absolute address for a share image: social sites cannot read relative paths. */
+export const absoluteImageUrl = (path) => {
+  if (!path) return `${SEO_CONFIG.SITE_URL}${SEO_CONFIG.DEFAULT_META.IMAGE}`;
+  if (/^https?:/.test(path)) return path;
+  const clean = path.startsWith('/') ? path : `/uploads/products/${path.split(/[\\/]/).pop()}`;
+  return `${SEO_CONFIG.SITE_URL}${clean}`;
 };
 
 // Generate canonical URL

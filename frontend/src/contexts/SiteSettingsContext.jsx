@@ -4,7 +4,7 @@ import { getApiUrl, getImageUrl } from '../config';
 const STORAGE_KEY = 'it_site_branding';
 const DEFAULT_HEADER_LOGO = '/IT Images/ITLOGO2.png';
 const DEFAULT_FOOTER_LOGO = '/IT Images/ITLOGO2.png';
-const DEFAULT_FAVICON = '/IT logo.jpeg';
+const DEFAULT_FAVICON = '/brand/favicon-32.png';
 
 const SiteSettingsContext = createContext(null);
 
@@ -19,7 +19,7 @@ const readCachedBranding = () => {
         favicon: parsed.favicon || ''
       };
     }
-  } catch (_) {}
+  } catch { /* storage full or blocked: keep going */ }
   return { headerLogo: '', footerLogo: '', favicon: '' };
 };
 
@@ -37,6 +37,8 @@ const applyFavicon = (faviconPath) => {
 
 export const SiteSettingsProvider = ({ children }) => {
   const [branding, setBranding] = useState(readCachedBranding);
+  // Checkout options (cash on delivery); null until the server has answered
+  const [checkout, setCheckout] = useState(null);
 
   const updateBrandingState = useCallback((nextData) => {
     const normalized = {
@@ -47,7 +49,7 @@ export const SiteSettingsProvider = ({ children }) => {
     setBranding(normalized);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
-    } catch (_) {}
+    } catch { /* storage full or blocked: keep going */ }
     applyFavicon(normalized.favicon);
   }, []);
 
@@ -58,8 +60,9 @@ export const SiteSettingsProvider = ({ children }) => {
       const json = await res.json();
       if (json?.success && json?.data) {
         updateBrandingState(json.data);
+        if (json.data.checkout) setCheckout(json.data.checkout);
       }
-    } catch (_) {
+    } catch {
       // Keep cached/default branding silently on network failure
     }
   }, [updateBrandingState]);
@@ -85,6 +88,8 @@ export const SiteSettingsProvider = ({ children }) => {
     <SiteSettingsContext.Provider
       value={{
         branding,
+        checkout,
+        setCheckout,
         headerLogoSrc,
         footerLogoSrc,
         faviconSrc,
@@ -105,6 +110,8 @@ export const useSiteSettings = () => {
   if (!ctx) {
     return {
       branding: { headerLogo: '', footerLogo: '', favicon: '' },
+      checkout: null,
+      setCheckout: () => {},
       headerLogoSrc: DEFAULT_HEADER_LOGO,
       footerLogoSrc: DEFAULT_FOOTER_LOGO,
       faviconSrc: DEFAULT_FAVICON,

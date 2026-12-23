@@ -2,36 +2,36 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/IT logo.jpeg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/brand/icon-192.png" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#5B1830" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     
     <!-- SEO Meta Tags -->
-    <meta name="description" content="International Tijarat - Your trusted online marketplace for fragrances, jewelry, mobile phones, accessories, wallets, watches and more. Shop premium products at best prices with fast delivery across Pakistan." />
+    <meta data-rh="true" name="description" content="International Tijarat - Your trusted online marketplace for fragrances, jewelry, mobile phones, accessories, wallets, watches and more. Shop premium products at best prices with fast delivery across Pakistan." />
     <meta name="keywords" content="online shopping Pakistan, perfumes, fragrances, jewelry, mobile phones, mobile accessories, wallets, watches, hoodies, men shawls, astro turf, belts, wholesale dealership" />
     <meta name="author" content="International Tijarat" />
-    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
-    <link rel="canonical" href="https://internationaltijarat.com" />
+    <meta data-rh="true" name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     
     <!-- Open Graph Meta Tags -->
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://internationaltijarat.com" />
-    <meta property="og:title" content="International Tijarat - Premium Online Shopping in Pakistan" />
-    <meta property="og:description" content="Shop premium fragrances, jewelry, mobile phones and more at International Tijarat. Best prices, fast delivery across Pakistan." />
-    <meta property="og:image" content="https://internationaltijarat.com/IT%20logo.jpeg" />
-    <meta property="og:site_name" content="International Tijarat" />
+    <meta data-rh="true" property="og:type" content="website" />
+    <meta data-rh="true" property="og:title" content="International Tijarat - Premium Online Shopping in Pakistan" />
+    <meta data-rh="true" property="og:description" content="Shop premium fragrances, jewelry, mobile phones and more at International Tijarat. Best prices, fast delivery across Pakistan." />
+    <meta data-rh="true" property="og:image" content="https://internationaltijarat.com/brand/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta data-rh="true" property="og:site_name" content="International Tijarat" />
     <meta property="og:locale" content="en_US" />
     
     <!-- Twitter Card Meta Tags -->
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:url" content="https://internationaltijarat.com" />
-    <meta name="twitter:title" content="International Tijarat - Premium Online Shopping in Pakistan" />
-    <meta name="twitter:description" content="Shop premium fragrances, jewelry, mobile phones and more at International Tijarat. Best prices, fast delivery across Pakistan." />
-    <meta name="twitter:image" content="https://internationaltijarat.com/IT%20logo.jpeg" />
+    <meta data-rh="true" name="twitter:card" content="summary_large_image" />
+    <meta data-rh="true" name="twitter:title" content="International Tijarat - Premium Online Shopping in Pakistan" />
+    <meta data-rh="true" name="twitter:description" content="Shop premium fragrances, jewelry, mobile phones and more at International Tijarat. Best prices, fast delivery across Pakistan." />
+    <meta data-rh="true" name="twitter:image" content="https://internationaltijarat.com/brand/og-image.jpg" />
     
     <!-- Performance Optimization: Preconnect to external domains -->
-    <link rel="preconnect" href="https://www.googletagmanager.com">
-    <link rel="preconnect" href="https://connect.facebook.net">
-    <link rel="dns-prefetch" href="https://www.facebook.com">
     
     <!-- Resource hints for API -->
     <link rel="dns-prefetch" href="https://internationaltijarat.com">
@@ -42,10 +42,6 @@
     <!-- NOTE: Do NOT modulepreload /src/main.jsx - Vite transforms it, raw JSX has wrong MIME type -->
     <link rel="prefetch" href="/api/homepage/all-data" as="fetch" crossorigin>
     
-    <!-- Google Fonts: Cormorant Garamond, Manrope, Noto Nastaliq Urdu -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Manrope:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
     
     <title>International Tijarat - Premium Online Shopping | Fragrances, Jewelry, Mobile Phones & More</title>
     
@@ -55,186 +51,89 @@
       body{margin:0;font-family:'Manrope',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#FAF7F3;overflow-x:hidden}
       *{box-sizing:border-box}
       
-      /* Instant header skeleton */
-      .skeleton-header{position:fixed;top:0;left:0;right:0;height:70px;background:#1f2937;box-shadow:0 2px 8px rgba(0,0,0,.1);z-index:100;display:flex;align-items:center;justify-content:space-between;padding:0 1rem}
-      .skeleton-logo{width:150px;height:40px;background:#374151;border-radius:4px;animation:pulse 1.5s ease-in-out infinite}
-      .skeleton-search{flex:1;max-width:600px;height:40px;background:#374151;border-radius:20px;margin:0 2rem;animation:pulse 1.5s ease-in-out .2s infinite}
+      /* Boot skeleton: mirrors the real header/nav/hero so the hand-off to
+         React is seamless. Route-aware via html[data-boot] (set below). */
+      .skeleton-header{position:fixed;top:0;left:0;right:0;height:56px;background:#fff;z-index:100;display:flex;align-items:center;gap:1rem;padding:0 1rem}
+      .skeleton-logo{width:80px;height:36px;background:#efe8e1;border-radius:6px}
+      .skeleton-search{flex:1;height:34px;background:#f6f2ee;border:1px solid #e8ded8;border-radius:4px}
       .skeleton-icons{display:flex;gap:1rem}
-      .skeleton-icon{width:24px;height:24px;background:#374151;border-radius:50%;animation:pulse 1.5s ease-in-out .4s infinite}
-      
-      /* Instant nav skeleton */
-      .skeleton-nav{position:fixed;top:70px;left:0;right:0;height:50px;background:#fff;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:2rem;padding:0 1rem}
-      .skeleton-nav-item{width:80px;height:20px;background:#e5e7eb;border-radius:4px;animation:pulse 1.5s ease-in-out .6s infinite}
-      
-      /* Instant hero skeleton */
-      .skeleton-hero{margin-top:120px;width:100%;height:400px;background:#e5e7eb;position:relative;overflow:hidden}
-      .skeleton-hero::after{content:'';position:absolute;top:0;left:0;right:0;bottom:0;background:linear-gradient(90deg,transparent 0,rgba(255,255,255,.3) 50%,transparent 100%);animation:shimmer 2s infinite}
-      
-      /* Product grid skeleton */
-      .skeleton-products{max-width:1400px;margin:2rem auto;padding:0 1rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:1.5rem}
-      .skeleton-product{background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08)}
-      .skeleton-product-img{width:100%;aspect-ratio:1;background:#e5e7eb;position:relative;overflow:hidden}
-      .skeleton-product-img::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 0,rgba(255,255,255,.4) 50%,transparent 100%);animation:shimmer 2s infinite}
-      .skeleton-product-text{padding:1rem}
-      .skeleton-title{height:20px;background:#e5e7eb;border-radius:4px;margin-bottom:.5rem;animation:pulse 1.5s ease-in-out infinite}
-      .skeleton-price{height:16px;width:60%;background:#e5e7eb;border-radius:4px;animation:pulse 1.5s ease-in-out .2s infinite}
-      
-      /* Animations */
-      @keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
-      @keyframes shimmer{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
-      
-      /* Hide skeleton when React loads */
-      #skeleton-loader{position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;background:#FAF7F3;transition:opacity .3s ease-in-out}
+      .skeleton-icon{width:120px;height:34px;background:#5b1830;border-radius:6px;opacity:.9}
+      .skeleton-icon+.skeleton-icon{width:90px;background:#efe8e1}
+      .skeleton-nav{position:fixed;top:56px;left:0;right:0;height:41px;background:#faf7f3;border-bottom:1px solid #e8ded8;display:flex;align-items:center;gap:2rem;padding:0 1rem}
+      .skeleton-nav-item{width:72px;height:12px;background:#efe8e1;border-radius:4px}
+      /* Hero card row: same geometry as .hc-viewport/.hc-card in index.css */
+      .skeleton-hero{--gap:10px;--per:1.55;margin-top:97px;padding:10px 12px 0;overflow:hidden;display:flex;gap:var(--gap)}
+      .skeleton-hero>i{flex:0 0 calc((100% + var(--gap)) / var(--per) - var(--gap));aspect-ratio:3/4;background:#efe8e1;border-radius:14px}
+      @media(min-width:640px){.skeleton-hero{--gap:12px;--per:2.35;padding:12px 16px 0}}
+      @media(min-width:768px){.skeleton-hero{--per:3.3}}
+      @media(min-width:1024px){.skeleton-hero{--per:4.3;padding:14px 20px 0}}
+      @media(min-width:1536px){.skeleton-hero{--per:5.3}}
+      .skeleton-products{padding:.5rem 1rem;display:grid;grid-template-columns:repeat(2,1fr);gap:.75rem}
+      @media(min-width:768px){.skeleton-products{grid-template-columns:repeat(4,1fr)}}
+      .skeleton-product{background:#fff;border:1px solid #e8ded8;border-radius:16px;padding:1rem}
+      .skeleton-product-img{width:100%;aspect-ratio:1;background:#efe8e1;border-radius:8px}
+      .skeleton-product-text{padding-top:.75rem}
+      .skeleton-title{height:14px;background:#efe8e1;border-radius:4px;margin-bottom:.5rem}
+      .skeleton-price{height:12px;width:60%;background:#efe8e1;border-radius:4px}
+      @media(max-width:767px){.skeleton-header{gap:.6rem;padding:0 .5rem}.skeleton-logo{width:72px}.skeleton-nav{display:none}.skeleton-hero{margin-top:58px}.skeleton-icon,.skeleton-icon+.skeleton-icon{width:28px;height:28px;background:#efe8e1;border-radius:6px}}
+      /* One gentle pulse for the whole skeleton (calmer than per-item shimmer) */
+      #skeleton-loader>*{animation:it-boot-pulse 1.6s ease-in-out infinite}
+      @keyframes it-boot-pulse{0%,100%{opacity:1}50%{opacity:.75}}
+      @media(prefers-reduced-motion:reduce){#skeleton-loader>*{animation:none}}
+
+      /* Route-aware variants */
+      html[data-boot=page] .skeleton-hero,html[data-boot=page] .skeleton-products{display:none}
+      html[data-boot=plain] #skeleton-loader>*{display:none}
+
+      /* The skeleton sits on top until React has painted, then fades out.
+         The app itself is never hidden, so it paints (and counts for LCP)
+         as soon as it is ready. */
+      #skeleton-loader{position:fixed;inset:0;z-index:9999;background:#FAF7F3;transition:opacity .2s ease-out}
       #skeleton-loader.hidden{opacity:0;pointer-events:none}
-      
-      /* Fade in real content - keep hidden until fully loaded */
-      #root{opacity:0;transition:opacity .5s ease-in-out;min-height:100vh}
-      #root.loaded{opacity:1}
+      #root{min-height:100vh}
     </style>
     
-    <!-- Google Tag Manager - Aggressively Deferred for Phase 2.1 Performance -->
+    <!-- Analytics and ads (Google Tag Manager, Meta Pixel): only after the visitor agrees.
+         The banner is src/components/CookieConsent.jsx; the choice is kept in localStorage "cookieConsent". -->
     <script>
-    // Phase 2.1: Wait for LCP + 5 seconds OR genuine user engagement
-    var gtmLoaded = false;
-    var lcpDetected = false;
-    var lcpTime = 0;
-    
-    function loadGTM() {
-      if (gtmLoaded) return;
-      gtmLoaded = true;
-      (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-      new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-      j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-      'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-      })(window,document,'script','dataLayer','GTM-K55PGMBD');
-      console.log('✅ GTM loaded after LCP optimization');
-    }
-    
-    // Wait for LCP event using PerformanceObserver
-    if ('PerformanceObserver' in window) {
-      try {
-        var lcpObserver = new PerformanceObserver(function(list) {
-          var entries = list.getEntries();
-          var lastEntry = entries[entries.length - 1];
-          lcpDetected = true;
-          lcpTime = lastEntry.renderTime || lastEntry.loadTime;
-          
-          // Load GTM 5 seconds AFTER LCP completes
-          setTimeout(function() {
-            if (!gtmLoaded) loadGTM();
-          }, 5000);
-        });
-        lcpObserver.observe({ entryTypes: ['largest-contentful-paint'] });
-      } catch (e) {
-        // Fallback if PerformanceObserver fails
-        window.addEventListener('load', function() {
-          setTimeout(loadGTM, 5000);
-        });
+    (function () {
+      var GTM_ID = 'GTM-K55PGMBD', PIXEL_ID = '1122233005539042', loaded = false;
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { window.dataLayer.push(arguments); }
+      // Google Consent Mode v2: nothing is stored until the visitor agrees
+      gtag('consent', 'default', { ad_storage: 'denied', analytics_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+      // Standard Meta Pixel queue, so events sent early are kept until the script loads
+      !function (f) { if (f.fbq) return; var n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); }; if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = []; }(window);
+
+      function load() {
+        if (loaded) return;
+        loaded = true;
+        gtag('consent', 'update', { ad_storage: 'granted', analytics_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted' });
+        window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+        var g = document.createElement('script'); g.async = true; g.src = 'https://www.googletagmanager.com/gtm.js?id=' + GTM_ID;
+        document.head.appendChild(g);
+        fbq('init', PIXEL_ID); fbq('track', 'PageView');
+        var f = document.createElement('script'); f.async = true; f.src = 'https://connect.facebook.net/en_US/fbevents.js';
+        document.head.appendChild(f);
       }
-    } else {
-      // Fallback for older browsers: load after page load + 5 seconds
-      window.addEventListener('load', function() {
-        setTimeout(loadGTM, 5000);
-      });
-    }
-    
-    // OR load on genuine user engagement (scroll beyond 50% or 10s on page)
-    var scrollEngaged = false;
-    var timeEngaged = false;
-    
-    window.addEventListener('scroll', function() {
-      if (scrollEngaged || gtmLoaded) return;
-      var scrollPercent = (window.scrollY + window.innerHeight) / document.body.scrollHeight;
-      if (scrollPercent > 0.5) {
-        scrollEngaged = true;
-        loadGTM();
+      // Load when the page is idle, so tags never slow down the first view
+      function loadWhenIdle() {
+        var go = function () { (window.requestIdleCallback || function (cb) { setTimeout(cb, 1500); })(load); };
+        if (document.readyState === 'complete') go(); else window.addEventListener('load', go);
       }
-    }, { passive: true });
-    
-    // Time-based engagement: 10 seconds on page
-    setTimeout(function() {
-      timeEngaged = true;
-      if (!gtmLoaded) loadGTM();
-    }, 10000);
-    </script>
-    <!-- End Google Tag Manager -->
- 
-    <!-- Meta Pixel Code - Aggressively Deferred for Phase 2.1 Performance -->
-    <script>
-    // Initialize fbq queue immediately (non-blocking)
-    window.fbq = window.fbq || function() {
-      (window.fbq.q = window.fbq.q || []).push(arguments);
-    };
-    window.fbq.q = [];
-    window.fbq.loaded = !0;
-    window.fbq.version = '2.0';
-    
-    var fbLoaded = false;
-    var fbLcpDetected = false;
-    
-    function loadFacebookPixel() {
-      if (fbLoaded) return;
-      fbLoaded = true;
-      var script = document.createElement('script');
-      script.async = true;
-      script.defer = true;
-      // NOTE: Do NOT use type='module' - fbevents.js is NOT an ES module
-      // Using module mode forces CORS, and Facebook's CDN doesn't send Access-Control-Allow-Origin
-      script.src = 'https://connect.facebook.net/en_US/fbevents.js';
-      document.head.appendChild(script);
-      
-      // Initialize after script loads
-      script.onload = function() {
-        fbq('init', '1122233005539042');
-        fbq('track', 'PageView');
-        console.log('✅ Facebook Pixel loaded after LCP optimization');
+      function save(value) { try { localStorage.setItem('cookieConsent', value); } catch (e) { /* private mode */ } }
+      window.itConsent = {
+        get: function () { try { return localStorage.getItem('cookieConsent'); } catch (e) { return null; } },
+        grant: function () { save('granted'); loadWhenIdle(); },
+        deny: function () {
+          save('denied');
+          // Tags already running keep going until the next page load; stop storing from now on
+          if (loaded) gtag('consent', 'update', { ad_storage: 'denied', analytics_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+        }
       };
-    }
-    
-    // Wait for LCP event using PerformanceObserver
-    if ('PerformanceObserver' in window) {
-      try {
-        var fbLcpObserver = new PerformanceObserver(function(list) {
-          var entries = list.getEntries();
-          fbLcpDetected = true;
-          
-          // Load Facebook Pixel 5 seconds AFTER LCP completes
-          setTimeout(function() {
-            if (!fbLoaded) loadFacebookPixel();
-          }, 5000);
-        });
-        fbLcpObserver.observe({ entryTypes: ['largest-contentful-paint'] });
-      } catch (e) {
-        // Fallback if PerformanceObserver fails
-        window.addEventListener('load', function() {
-          setTimeout(loadFacebookPixel, 5000);
-        });
-      }
-    } else {
-      // Fallback for older browsers: load after page load + 5 seconds
-      window.addEventListener('load', function() {
-        setTimeout(loadFacebookPixel, 5000);
-      });
-    }
-    
-    // OR load on genuine user engagement (scroll beyond 50% or 10s on page)
-    var fbScrollEngaged = false;
-    
-    window.addEventListener('scroll', function() {
-      if (fbScrollEngaged || fbLoaded) return;
-      var scrollPercent = (window.scrollY + window.innerHeight) / document.body.scrollHeight;
-      if (scrollPercent > 0.5) {
-        fbScrollEngaged = true;
-        loadFacebookPixel();
-      }
-    }, { passive: true });
-    
-    // Time-based engagement: 10 seconds on page
-    setTimeout(function() {
-      if (!fbLoaded) loadFacebookPixel();
-    }, 10000);
+      if (window.itConsent.get() === 'granted') loadWhenIdle();
+    })();
     </script>
-    <!-- End Meta Pixel Code -->
     
     <!-- Structured Data for Google -->
     <script type="application/ld+json">
@@ -258,7 +157,7 @@
       "@type": "Organization",
       "name": "International Tijarat",
       "url": "https://internationaltijarat.com",
-      "logo": "https://internationaltijarat.com/IT%20logo.jpeg",
+      "logo": "https://internationaltijarat.com/brand/icon-512.png",
       "contactPoint": {
         "@type": "ContactPoint",
         "contactType": "Customer Service",
@@ -271,6 +170,12 @@
     </script>
   </head>
   <body>
+    <script>
+      // Pick the boot skeleton variant before first paint: full storefront
+      // skeleton on the homepage, header-only elsewhere, plain background for
+      // admin/vendor areas (which have their own layouts, no site header).
+      (function(p){document.documentElement.dataset.boot=/^\/(admin|vendor)(\/|$)/.test(p)?'plain':p==='/'?'home':'page'})(location.pathname);
+    </script>
     <!-- INSTANT SKELETON LOADER - Shows your brand structure immediately (NO white screen!) -->
     <div id="skeleton-loader">
       <!-- Header skeleton -->
@@ -294,7 +199,7 @@
       </div>
       
       <!-- Hero skeleton -->
-      <div class="skeleton-hero"></div>
+      <div class="skeleton-hero"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       
       <!-- Products grid skeleton -->
       <div class="skeleton-products">
@@ -357,74 +262,23 @@
       </div>
     </div>
     
-    <!-- Hide skeleton and show real content when React loads -->
+    <!-- Boot skeleton hand-off: main.jsx calls window.__hideBootSkeleton()
+         right after React's first paint. The timeout is only a safety net
+         (e.g. if the JS bundle fails to load). -->
     <script>
       (function() {
-        var skeletonHidden = false;
-        var minDisplayTime = 800; // Show skeleton for at least 800ms (faster perception)
-        var startTime = Date.now();
-        
-        // Hide skeleton as soon as React starts rendering REAL CONTENT (not just loading state)
-        var checkReactInterval = setInterval(function() {
-          var root = document.getElementById('root');
-          var elapsedTime = Date.now() - startTime;
-          
-          if (root && root.children.length > 0 && !skeletonHidden) {
-            // Check if we have actual content (not just a loading spinner)
-            var hasHeader = root.querySelector('header');
-            var hasNav = root.querySelector('nav');
-            var hasMain = root.querySelector('main');
-            var hasContent = root.querySelector('[class*="product"]') || 
-                           root.querySelector('[class*="card"]') ||
-                           root.querySelector('[class*="banner"]');
-            var hasSubstantialText = root.innerText.length > 100;
-            
-            var hasRealContent = (hasHeader || hasNav) && (hasMain || hasContent || hasSubstantialText);
-            
-            // Only hide skeleton if we have real content AND minimum time has passed
-            if (hasRealContent && elapsedTime >= minDisplayTime) {
-              skeletonHidden = true;
-              var skeleton = document.getElementById('skeleton-loader');
-              if (skeleton) {
-                skeleton.classList.add('hidden');
-                setTimeout(function() {
-                  skeleton.remove();
-                }, 300);
-              }
-              root.classList.add('loaded');
-              clearInterval(checkReactInterval);
-            }
-          }
-        }, 100); // Check every 100ms
-        
-        // Fallback: remove skeleton after 5 seconds even if React hasn't fully loaded
-        setTimeout(function() {
-          if (!skeletonHidden) {
-            skeletonHidden = true;
-            var skeleton = document.getElementById('skeleton-loader');
-            if (skeleton) {
-              skeleton.classList.add('hidden');
-              setTimeout(function() {
-                skeleton.remove();
-              }, 300);
-            }
-            document.getElementById('root').classList.add('loaded');
-            clearInterval(checkReactInterval);
-          }
-        }, 5000);
+        var done = false;
+        window.__hideBootSkeleton = function() {
+          if (done) return; done = true;
+          var el = document.getElementById('skeleton-loader');
+          if (!el) return;
+          el.classList.add('hidden');
+          setTimeout(function() { el.remove(); }, 250);
+        };
+        setTimeout(window.__hideBootSkeleton, 8000);
       })();
     </script>
     
-    <!-- Google Tag Manager (noscript) -->
-    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-K55PGMBD"
-    height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
-    <!-- End Google Tag Manager (noscript) -->
-    
-    <!-- Meta Pixel Code (noscript) -->
-    <noscript><img height="1" width="1" style="display:none"
-    src="https://www.facebook.com/tr?id=1122233005539042&ev=PageView&noscript=1"
-    /></noscript>
-    <!-- End Meta Pixel Code (noscript) -->
     
     <noscript>
       <div style="padding: 20px; text-align: center; font-family: Arial, sans-serif;">

@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const { JWT_SECRET } = require('../config/jwt');
 const Vendor = require('../models/Vendor');
 const User = require('../models/User');
 
@@ -95,7 +96,7 @@ const protectVendor = async (req, res, next) => {
 
     try {
       // Verify token
-      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
+      const decoded = jwt.verify(token, JWT_SECRET);
 
       console.log('🔐 VendorAuth - Token decoded:', { vendorId: decoded.vendorId, userType: decoded.userType });
 
