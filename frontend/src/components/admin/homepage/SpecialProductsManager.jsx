@@ -30,6 +30,17 @@ const getProductImage = (product) => {
     return null;
 };
 
+/** A message that says what actually failed, so a problem can be traced. */
+const describeError = (error, what) => {
+    if (!error.response) {
+        return `Could not reach the server while loading ${what}. Check the connection and try again.`;
+    }
+    const { status, data } = error.response;
+    if (status === 401 || status === 403) return 'Your admin session has expired. Please sign in again.';
+    const detail = (data && typeof data === 'object' && data.message) || 'unexpected response';
+    return `Could not load ${what} (error ${status}: ${detail}).`;
+};
+
 const SpecialProductsManager = ({ type }) => {
     const [selectedCategory, setSelectedCategory] = useState(null);
     const [selectedProducts, setSelectedProducts] = useState([]);
@@ -84,7 +95,10 @@ const SpecialProductsManager = ({ type }) => {
                     'Authorization': `Bearer ${token}`
                 }
             });
-            const data = response.data || [];
+            if (!Array.isArray(response.data)) {
+                throw Object.assign(new Error('Unexpected response'), { response: { status: response.status, data: { message: 'the server did not return a product list' } } });
+            }
+            const data = response.data;
             
             cache.current.selectedProducts = {
                 timestamp: now,
@@ -93,7 +107,7 @@ const SpecialProductsManager = ({ type }) => {
             
             setSelectedProducts(data);
         } catch (error) {
-            const message = error.response?.data?.message || 'Error loading selected products';
+            const message = describeError(error, 'the selected products');
             setError(message);
             toast.error(message);
         } finally {
@@ -125,7 +139,7 @@ const SpecialProductsManager = ({ type }) => {
             setCategoryProducts(availableProducts);
             setTotalPages(Math.ceil(response.data.totalProducts / PAGE_SIZE));
         } catch (error) {
-            const message = error.response?.data?.message || 'Error loading category products';
+            const message = describeError(error, 'this category\'s products');
             setError(message);
             toast.error(message);
         } finally {
@@ -214,8 +228,18 @@ const SpecialProductsManager = ({ type }) => {
 
     if (error) {
         return (
-            <Box sx={{ p: 3, color: 'error.main' }}>
-                <Typography>{error}</Typography>
+            <Box sx={{ p: 3 }} role="alert">
+                <Typography sx={{ color: 'error.main', mb: 2 }}>{error}</Typography>
+                <Button
+                    variant="outlined"
+                    onClick={() => {
+                        setError(null);
+                        cache.current.selectedProducts = { data: null, timestamp: 0 };
+                        loadSelectedProducts();
+                    }}
+                >
+                    Try again
+                </Button>
             </Box>
         );
     }
