@@ -17,22 +17,28 @@ ReactDOM.createRoot(document.getElementById('root')).render(<App />);
 // painted its first frame - its own skeletons take over from there.
 requestAnimationFrame(() => requestAnimationFrame(() => window.__hideBootSkeleton?.()));
 
-// Phase 5: Register service worker for aggressive caching (sub-1-second repeat visits)
-// Only in production to avoid interfering with development HMR and debugging
+// Service worker (production only; it would get in the way of dev reloads).
+// SW_VERSION must match VERSION in public/sw.js. Putting it in the URL means a
+// stale sw.js held by Cloudflare or the browser cache is never reused: a new
+// URL is a new script, so every visitor installs the current worker.
+const SW_VERSION = 'v5';
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  // A visitor still controlled by an older worker may be looking at data that
+  // worker cached. Reload once when the new worker takes over.
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloaded) return;
+    reloaded = true;
+    window.location.reload();
+  });
+
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register('/sw.js', { updateViaCache: 'none' })
+      .register(`/sw.js?v=${SW_VERSION}`, { updateViaCache: 'none' })
       .then((registration) => {
-        console.log('✅ Service Worker registered:', registration.scope);
-        
-        // Check for updates every hour
-        setInterval(() => {
-          registration.update();
-        }, 60 * 60 * 1000);
+        setInterval(() => registration.update(), 60 * 60 * 1000); // pick up deploys in long sessions
       })
-      .catch((error) => {
-        console.error('❌ Service Worker registration failed:', error);
-      });
+      .catch((error) => console.error('Service worker registration failed:', error));
   });
 }

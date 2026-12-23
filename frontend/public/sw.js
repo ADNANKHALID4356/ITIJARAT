@@ -11,13 +11,18 @@
  *  - /assets/*         hashed + immutable build files: cache-first.
  *  - images/uploads    stale-while-revalidate (instant repeat views; uploads
  *                      get unique file names so they never go stale).
- *  - page navigations  network-first, falling back to the cached app shell
- *                      when offline or the network is very slow.
+ *  - page navigations  network-first; the cached app shell is used only when
+ *                      the network fails (offline). It is never used just
+ *                      because the network is slow: after a deploy the
+ *                      cached shell points at the previous build, which is
+ *                      how visitors ended up on an old version of the site.
  *
- * Bump VERSION to force every client to drop all old caches.
+ * Bump VERSION (and SW_VERSION in src/main.jsx) to force every client to drop
+ * all old caches. The registration URL carries the version, so a stale copy of
+ * an older sw.js in a CDN or browser cache can never be installed again.
  */
 
-const VERSION = 'v4';
+const VERSION = 'v5';
 const ASSET_CACHE = `it-assets-${VERSION}`;
 const MEDIA_CACHE = `it-media-${VERSION}`;
 const PAGE_CACHE = `it-pages-${VERSION}`;
@@ -25,7 +30,6 @@ const CURRENT_CACHES = [ASSET_CACHE, MEDIA_CACHE, PAGE_CACHE];
 
 const MAX_ASSET_ENTRIES = 150;
 const MAX_MEDIA_ENTRIES = 250;
-const NAVIGATION_TIMEOUT_MS = 4000;
 const APP_SHELL = '/';
 
 self.addEventListener('install', (event) => {
@@ -92,19 +96,12 @@ async function staleWhileRevalidate(request, event) {
 
 async function networkFirstPage(request) {
   const cache = await caches.open(PAGE_CACHE);
-
-  const timeout = new Promise((resolve) => setTimeout(resolve, NAVIGATION_TIMEOUT_MS, null));
-  const network = fetch(request).then((response) => {
+  try {
+    const response = await fetch(request);
     if (isCacheable(response)) cache.put(APP_SHELL, response.clone());
     return response;
-  });
-
-  try {
-    const response = await Promise.race([network, timeout]);
-    if (response) return response;
-    // Slow network: serve the cached shell, if any, otherwise keep waiting.
-    return (await cache.match(APP_SHELL)) || (await network);
   } catch {
+    // Offline: the last shell we saw is better than the browser's error page.
     return (await cache.match(APP_SHELL)) || Response.error();
   }
 }
