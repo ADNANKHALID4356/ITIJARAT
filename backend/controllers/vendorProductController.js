@@ -5,6 +5,7 @@ const constants = require('../config/constants');
 const path = require('path');
 
 // Get all vendor products (only products belonging to the logged-in vendor)
+const { stripVendorProtectedFields } = require('../utils/productWriteGuard');
 const getVendorProducts = async (req, res) => {
   try {
     console.log('🔍 [VENDOR PRODUCTS] Starting fetch...');
@@ -270,8 +271,7 @@ const addVendorProduct = async (req, res) => {
     
     // Parse and handle category data properly
     let productData = { ...req.body };
-    delete productData.rating; // computed from reviews
-    delete productData.reviewCount;
+    stripVendorProtectedFields(productData); // ratings, sales, owner and approval are not the vendor's to set
     
     // Handle mainCategory - convert from names to ObjectIds if needed
     if (productData.mainCategory) {
@@ -845,6 +845,9 @@ const updateVendorProduct = async (req, res) => {
       // This should be handled by a separate cleanup service
     }
     
+    // Never write ratings, sales, owner or approval from this form, nor a stale copy of them
+    stripVendorProtectedFields(updateData);
+
     // Use findOneAndUpdate to ensure we only update the correct vendor's product
     const updatedProduct = await Product.findOneAndUpdate(
       { _id: productId, vendor: vendorId }, // Ensure we're updating the right product for this vendor

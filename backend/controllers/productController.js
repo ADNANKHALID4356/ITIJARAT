@@ -8,6 +8,7 @@ const path = require('path');
 const fs = require('fs');
 const mongoose = require('mongoose');
 const { getUploadUrl } = require('../utils/urlHelpers');
+const { stripComputedFields } = require('../utils/productWriteGuard');
 
 // Typed text becomes a literal pattern, never regex syntax ("(" or ".*" used to crash or match everything)
 const escapeRegex = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -954,9 +955,7 @@ const addProduct = async (req, res) => {
 const updateProduct = async (req, res) => {
   try {
     const productId = req.params.id;
-    let updates = { ...req.body };
-    delete updates.rating; // computed from reviews
-    delete updates.reviewCount;
+    let updates = stripComputedFields({ ...req.body }); // ratings and sales are derived
 
     console.log('🔄 [PRODUCT UPDATE] Starting product update for ID:', productId);
     console.log('🔄 [PRODUCT UPDATE] Raw updates received:', updates);

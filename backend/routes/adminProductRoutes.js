@@ -8,6 +8,7 @@ const authAdmin = require('../middleware/authAdmin'); // FIXED MIDDLEWARE
 const { uploadSingleProductImage, uploadProductMedia, handleUploadError } = require('../middleware/uploadMiddleware');
 const { optimizeUploadedImages } = require('../middleware/imageOptimization');
 const { getImageUrl } = require('../config/serverConfig');
+const { stripComputedFields } = require('../utils/productWriteGuard');
 
 // Create new product
 router.post('/', 
@@ -97,7 +98,7 @@ router.post('/',
     }
 
     // Create the product using standardized image path format
-    const { rating, reviewCount, ...productInput } = req.body; // computed from reviews, never set by hand
+    const productInput = stripComputedFields({ ...req.body }); // ratings and sales are derived, never set by hand
     const productData = {
       ...productInput,
       image: finalPrimaryImage, // Use the correctly prioritized primary image
@@ -584,7 +585,7 @@ router.put('/:id',
     }
 
     // Prepare update data
-    const { rating, reviewCount, ...productInput } = req.body; // computed from reviews, never set by hand
+    const productInput = stripComputedFields({ ...req.body }); // ratings and sales are derived, never set by hand
     const updateData = {
       ...productInput,
       mainCategory: mainCategory ? [mainCategory] : undefined,

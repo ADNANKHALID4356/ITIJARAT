@@ -5,6 +5,7 @@ const constants = require('../config/constants');
 const { getImageUrl } = require('../config/serverConfig');
 
 // Get all ADMIN products (exclude vendor products)
+const { stripComputedFields } = require('../utils/productWriteGuard');
 const getAdminProducts = async (req, res) => {
   try {
     console.log('📊 Admin Products Request - Admin Only');
@@ -230,9 +231,7 @@ const addAdminProduct = async (req, res) => {
     console.log('� Shipping value received:', req.body.shipping, typeof req.body.shipping);
     console.log('�📷 Files received:', req.files);
     
-    const productData = { ...req.body };
-    delete productData.rating; // computed from reviews
-    delete productData.reviewCount;
+    const productData = stripComputedFields({ ...req.body }); // ratings and sales are derived
     
     // Handle category conversion (same logic as vendor products)
     if (productData.mainCategory) {
@@ -346,9 +345,7 @@ const updateAdminProduct = async (req, res) => {
     console.log('📦 Update data received:', req.body);
     console.log('📦 Shipping value received:', req.body.shipping, typeof req.body.shipping);
     
-    const updateData = { ...req.body };
-    delete updateData.rating; // computed from reviews
-    delete updateData.reviewCount;
+    const updateData = stripComputedFields({ ...req.body }); // ratings and sales are derived
     updateData.updatedAt = new Date();
     
     // Handle category conversion (same logic as add)
