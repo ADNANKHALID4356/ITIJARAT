@@ -13,6 +13,7 @@ import {
 } from '@heroicons/react/24/outline';
 import API from '../../../api';
 import LazyImage from '../../LazyImage';
+import { useCategoryTree } from '../../../hooks/useCategoryTree';
 
 /**
  * Admin: homepage hero cards (3:4 portrait cards with a top-left heading).
@@ -27,7 +28,7 @@ const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'];
 const LINK_PATTERN = /^(\/(?!\/)\S*|https?:\/\/\S+)$/i;
 
-const EMPTY_FORM = { heading: '', link: '', isActive: true };
+const EMPTY_FORM = { heading: '', link: '', category: '', subCategory: '', isActive: true };
 
 const CardPreview = ({ image, heading, dimmed = false }) => (
   <div className={`hc-card w-full ${dimmed ? 'opacity-50 grayscale' : ''}`}>
@@ -47,6 +48,16 @@ const CardPreview = ({ image, heading, dimmed = false }) => (
 );
 
 const HeroCardManagement = () => {
+  // Same category data as the storefront menu (one cached request)
+  const { tree: categoryTree, isPending: categoriesLoading } = useCategoryTree();
+  const categoryName = useMemo(() => {
+    const names = new Map();
+    categoryTree.forEach((main) => {
+      names.set(main._id, main.name);
+      main.subs.forEach((sub) => names.set(sub._id, `${main.name} › ${sub.name}`));
+    });
+    return names;
+  }, [categoryTree]);
   const [cards, setCards] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
@@ -75,7 +86,13 @@ const HeroCardManagement = () => {
 
   const openEditor = (card = null) => {
     setEditing(card || {});
-    setForm(card ? { heading: card.heading, link: card.link || '', isActive: card.isActive !== false } : EMPTY_FORM);
+    setForm(card ? {
+      heading: card.heading,
+      link: card.link || '',
+      category: card.category || '',
+      subCategory: card.subCategory || '',
+      isActive: card.isActive !== false
+    } : EMPTY_FORM);
     setFile(null);
   };
 
@@ -110,7 +127,11 @@ const HeroCardManagement = () => {
   const isNew = editing && !editing._id;
   const heading = form.heading.trim();
   const link = form.link.trim();
-  const linkInvalid = link !== '' && !LINK_PATTERN.test(link);
+  const usesCategory = form.category !== '';
+  const linkInvalid = !usesCategory && link !== '' && !LINK_PATTERN.test(link);
+  const chosenMain = categoryTree.find((main) => main._id === form.category);
+  const chosenSub = chosenMain?.subs.find((sub) => sub._id === form.subCategory);
+  const categoryLink = chosenSub?.url || chosenMain?.url || '';
   const canSave = heading.length > 0 && !linkInvalid && (!isNew || file) && !saving;
 
   const save = async (e) => {
@@ -118,7 +139,10 @@ const HeroCardManagement = () => {
     if (!canSave) return;
     const body = new FormData();
     body.append('heading', heading);
-    body.append('link', link);
+    // A category decides the link (kept in step with renames by the server)
+    body.append('category', form.category);
+    body.append('subCategory', form.category ? form.subCategory : '');
+    body.append('link', usesCategory ? '' : link);
     body.append('isActive', String(form.isActive));
     if (file) body.append('image', file);
 
@@ -235,7 +259,10 @@ const HeroCardManagement = () => {
                     {index + 1} · {live ? 'Live' : 'Hidden'}
                   </span>
                 </div>
-                <p className="truncate text-xs text-gray-500" title={card.link || 'No link'}>{card.link || 'No link'}</p>
+                {(() => {
+                  const target = card.category ? (categoryName.get(card.subCategory) || categoryName.get(card.category) || 'Category removed') : (card.link || 'No link');
+                  return <p className="truncate text-xs text-gray-500" title={target}>{target}</p>;
+                })()}
                 <div className="flex flex-wrap gap-1.5">
                   <button type="button" className={iconBtn} onClick={() => move(index, -1)} disabled={index === 0 || busy} aria-label="Move earlier" title="Move earlier">
                     <ChevronLeftIcon className="h-4 w-4" />
@@ -311,9 +338,45 @@ const HeroCardManagement = () => {
                   </p>
                 </div>
 
-                <div>
+                <fieldset className="grid gap-3 sm:grid-cols-2">
+                  <legend className="mb-1 text-sm font-medium text-gray-700">Opens <span className="font-normal text-gray-500">(optional)</span></legend>
+                  <div>
+                    <label htmlFor="hc-category" className="block text-xs font-medium text-gray-600">Category</label>
+                    <select
+                      id="hc-category"
+                      value={form.category}
+                      disabled={categoriesLoading}
+                      onChange={(e) => setForm((f) => ({ ...f, category: e.target.value, subCategory: '' }))}
+                      className="mt-1 block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-[#5B1830] focus:outline-none focus:ring-1 focus:ring-[#5B1830] disabled:bg-gray-50 disabled:text-gray-400"
+                    >
+                      <option value="">{categoriesLoading ? 'Loading…' : 'No category'}</option>
+                      {categoryTree.map((main) => <option key={main._id} value={main._id}>{main.name}</option>)}
+                      {form.category && !chosenMain && !categoriesLoading && <option value={form.category}>(removed category)</option>}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="hc-subcategory" className="block text-xs font-medium text-gray-600">Subcategory</label>
+                    <select
+                      id="hc-subcategory"
+                      value={form.subCategory}
+                      disabled={!chosenMain || chosenMain.subs.length === 0}
+                      onChange={(e) => setForm((f) => ({ ...f, subCategory: e.target.value }))}
+                      className="mt-1 block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-[#5B1830] focus:outline-none focus:ring-1 focus:ring-[#5B1830] disabled:bg-gray-50 disabled:text-gray-400"
+                    >
+                      <option value="">{!chosenMain ? 'Choose a category first' : chosenMain.subs.length ? `All of ${chosenMain.name}` : 'No subcategories'}</option>
+                      {chosenMain?.subs.map((sub) => <option key={sub._id} value={sub._id}>{sub.name}</option>)}
+                    </select>
+                  </div>
+                  <p className="text-xs text-gray-500 sm:col-span-2">
+                    {usesCategory
+                      ? <>The card opens <span className="font-mono">{categoryLink || 'the chosen category'}</span>, in the same tab. Renaming the category keeps it working.</>
+                      : 'Pick the category page the card opens, or enter a custom link below.'}
+                  </p>
+                </fieldset>
+
+                <div hidden={usesCategory}>
                   <label htmlFor="hc-link" className="block text-sm font-medium text-gray-700">
-                    Link <span className="font-normal text-gray-500">(optional)</span>
+                    Custom link <span className="font-normal text-gray-500">(optional)</span>
                   </label>
                   <input
                     id="hc-link"

@@ -24,7 +24,19 @@ const EAGER_IMAGES = 6;          // cards that can be on screen at first paint
 const SWIPE_THRESHOLD_PX = 40;
 const IMAGE_SIZES = '(min-width: 1536px) 19vw, (min-width: 1024px) 23vw, (min-width: 768px) 30vw, (min-width: 640px) 42vw, 62vw';
 
-const isExternal = (url) => /^https?:\/\//i.test(url);
+/**
+ * In-app path for a card link: site paths as they are, and full addresses on
+ * this site (with or without www.) reduced to their path. Other sites: null.
+ */
+const sitePath = (url) => {
+  if (url.startsWith('/') && !url.startsWith('//')) return url;
+  try {
+    const target = new URL(url);
+    const bare = (host) => host.replace(/^www\./, '');
+    if (bare(target.hostname) === bare(window.location.hostname)) return target.pathname + target.search + target.hash;
+  } catch { /* not a valid address */ }
+  return null;
+};
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -58,17 +70,20 @@ const HeroCard = memo(function HeroCard({ card, index, total, isClone }) {
   };
 
   if (!card.link) return <div {...shared}>{content}</div>;
-  if (isExternal(card.link)) {
+  // Every card opens in the same tab: in-app navigation for this site,
+  // a normal same-tab link for another site.
+  const path = sitePath(card.link);
+  if (path) {
     return (
-      <a {...shared} href={card.link} target="_blank" rel="noopener noreferrer">
+      <Link {...shared} to={path}>
         {content}
-      </a>
+      </Link>
     );
   }
   return (
-    <Link {...shared} to={card.link}>
+    <a {...shared} href={card.link} rel="noopener">
       {content}
-    </Link>
+    </a>
   );
 });
 

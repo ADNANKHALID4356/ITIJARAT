@@ -152,12 +152,12 @@ const HeroSection = ({ banners = [], hideCards = false }) => {
       </button>
     );
 
+    // Same tab, like every hero link (no new windows)
     if (isExternal) {
       return (
         <a
           href={slide.linkUrl}
-          target="_blank"
-          rel="noopener noreferrer"
+          rel="noopener"
           className="inline-block select-none"
         >
           {buttonContent}

@@ -31,6 +31,11 @@ const heroCardSchema = new mongoose.Schema(
         message: 'Link must be a site path starting with "/" or a full http(s) URL'
       }
     },
+    // Optional category (and subcategory of it) the card opens. When set, the
+    // storefront builds the link from the category's current name, so renames
+    // keep working; `link` then holds that address for older readers.
+    category: { type: mongoose.Schema.Types.ObjectId, ref: 'Category', default: undefined },
+    subCategory: { type: mongoose.Schema.Types.ObjectId, ref: 'Category', default: undefined },
     isActive: { type: Boolean, default: true },
     displayOrder: { type: Number, default: 0 }
   },

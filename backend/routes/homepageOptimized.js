@@ -12,6 +12,7 @@ const cacheService = require('../services/cacheService');
 const authAdmin = require('../middleware/authAdmin');
 const { loadHomepageCards } = require('../services/homepageCards');
 const { getStorefrontVersion } = require('../services/storefrontVersion');
+const { categoryUrl } = require('../utils/categoryUrl');
 const { invalidateStorefront } = require('../services/homepageCache');
 const { getBestSellers } = require('../services/bestSellers');
 const { CARD_FIELDS, PUBLIC_PRODUCT, getOptimizedImagePaths, withCardImage } = require('../services/productCards');
@@ -35,6 +36,15 @@ const shorten = (text = '', max = 180) => (text.length <= max ? text : `${text.s
  * - Server-side caching (1 hour)
  * - Combined response (1 HTTP request)
  */
+// A hero card linked to a category follows the category's current name, so a
+// rename keeps the link working; if the category was deleted the card has no link.
+// Cards without a category keep their custom link.
+const heroCardLink = (card) => {
+  const linked = card.subCategory ?? card.category; // populated, null (deleted) or undefined (none)
+  if (linked === undefined) return card.link || '';
+  return linked?.name ? categoryUrl(linked.name) : '';
+};
+
 // The server keeps one cached copy, whatever ?v= says (services/homepageCache.js
 // drops it on every change), so made-up versions cannot fill the cache.
 const versionedCaching = async (req, res, next) => {
@@ -124,7 +134,9 @@ router.get('/all-data', versionedCaching, cacheService.middleware(HOMEPAGE_CACHE
 
       // 7. Hero cards (3:4 card carousel at the top of the page)
       HeroCard.find({ isActive: true })
-        .select('heading image link')
+        .select('heading image link category subCategory')
+        .populate('category', 'name')
+        .populate('subCategory', 'name')
         .sort({ displayOrder: 1, createdAt: 1 })
         .limit(20)
         .lean(),
@@ -220,7 +232,7 @@ router.get('/all-data', versionedCaching, cacheService.middleware(HOMEPAGE_CACHE
       heroCards: (heroCards || []).map(card => ({
         _id: card._id,
         heading: card.heading,
-        link: card.link || '',
+        link: heroCardLink(card),
         image: card.image,
         optimizedImage: getOptimizedImagePaths(card.image)
       })),

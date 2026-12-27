@@ -13,6 +13,8 @@ const fs = require('fs');
 const sharp = require('sharp');
 
 const HeroCard = require('../models/HeroCard');
+const Category = require('../models/Category');
+const { categoryUrl } = require('../utils/categoryUrl');
 const authAdmin = require('../middleware/authAdmin');
 const { safeImageFilter } = require('../middleware/uploadGuard');
 const { optimizeUploadedImages } = require('../middleware/imageOptimization');
@@ -101,6 +103,41 @@ const discardUpload = (req) => {
 
 const invalidateHomepage = invalidateStorefront; // server cache, storefront version, Cloudflare
 
+class CardInputError extends Error {}
+
+/**
+ * Category link from the form: category ("" = none) and optional subCategory,
+ * which must belong to that category. Returns the fields to set and unset,
+ * or null when the request does not mention a category (e.g. show/hide).
+ */
+const categoryFields = async (body) => {
+  if (body.category === undefined) return null;
+  const categoryId = typeof body.category === 'string' ? body.category.trim() : '';
+  const subCategoryId = typeof body.subCategory === 'string' ? body.subCategory.trim() : '';
+  if (!categoryId) {
+    if (subCategoryId) throw new CardInputError('Choose a category before a subcategory');
+    return { set: {}, unset: { category: 1, subCategory: 1 } };
+  }
+  if (!mongoose.isValidObjectId(categoryId)) throw new CardInputError('Unknown category');
+  const category = await Category.findById(categoryId).select('name parentCategory').lean();
+  if (!category || category.parentCategory) throw new CardInputError('Choose a main category');
+  if (!subCategoryId) {
+    return { set: { category: category._id, link: categoryUrl(category.name) }, unset: { subCategory: 1 } };
+  }
+  if (!mongoose.isValidObjectId(subCategoryId)) throw new CardInputError('Unknown subcategory');
+  const sub = await Category.findById(subCategoryId).select('name parentCategory').lean();
+  if (!sub || String(sub.parentCategory) !== String(category._id)) {
+    throw new CardInputError('That subcategory does not belong to the chosen category');
+  }
+  return { set: { category: category._id, subCategory: sub._id, link: categoryUrl(sub.name) }, unset: {} };
+};
+
+const applyCategory = (card, fields) => {
+  if (!fields) return;
+  Object.keys(fields.unset).forEach((key) => { card[key] = undefined; });
+  card.set(fields.set);
+};
+
 const parseBool = (value, fallback) => {
   if (value === undefined) return fallback;
   return value === true || value === 'true' || value === '1' || value === 'on';
@@ -147,18 +184,22 @@ router.post('/', authAdmin, acceptImage, async (req, res, next) => {
       discardUpload(req);
       return res.status(400).json({ success: false, message: `You can have at most ${MAX_CARDS} hero cards` });
     }
+    const linkFields = await categoryFields(req.body);
     await new Promise((resolve, reject) => optimizeImage(req, res, (e) => (e ? reject(e) : resolve())));
 
     const last = await HeroCard.findOne().sort({ displayOrder: -1 }).select('displayOrder').lean();
-    const card = await HeroCard.create({
+    const card = new HeroCard({
       ...pickFields(req.body),
       image: PUBLIC_PREFIX + req.file.filename,
       displayOrder: last ? last.displayOrder + 1 : 0
     });
+    applyCategory(card, linkFields);
+    await card.save();
     await invalidateHomepage();
     res.status(201).json({ success: true, card });
   } catch (err) {
     discardUpload(req);
+    if (err instanceof CardInputError) return res.status(400).json({ success: false, message: err.message });
     if (err.name === 'ValidationError') return sendValidationError(res, err);
     next(err);
   }
@@ -192,12 +233,14 @@ router.put('/:id', authAdmin, validId, acceptImage, async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Card not found' });
     }
 
+    const linkFields = await categoryFields(req.body);
     const previousImage = card.image;
     if (req.file) {
       await new Promise((resolve, reject) => optimizeImage(req, res, (e) => (e ? reject(e) : resolve())));
       card.image = PUBLIC_PREFIX + req.file.filename;
     }
     card.set(pickFields(req.body));
+    applyCategory(card, linkFields); // after pickFields: a category decides the link
     await card.save();
 
     if (req.file && previousImage !== card.image) removeImageFiles(previousImage);
@@ -205,6 +248,7 @@ router.put('/:id', authAdmin, validId, acceptImage, async (req, res, next) => {
     res.json({ success: true, card });
   } catch (err) {
     discardUpload(req);
+    if (err instanceof CardInputError) return res.status(400).json({ success: false, message: err.message });
     if (err.name === 'ValidationError') return sendValidationError(res, err);
     next(err);
   }
