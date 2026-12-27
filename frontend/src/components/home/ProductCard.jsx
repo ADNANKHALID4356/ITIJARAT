@@ -4,6 +4,7 @@ import { ShoppingBag } from 'lucide-react';
 import { useCart } from '../../contexts/CartContext';
 import LazyImage from '../LazyImage';
 import StarRating from '../StarRating';
+import SoldCount from '../SoldCount';
 import SaleBadge from '../SaleBadge';
 import { discountPercent, formatPKR } from '../../utils/pricing';
 
@@ -46,7 +47,10 @@ const ProductCard = ({ product, badge, sizes = IMAGE_SIZES }) => {
       <div className="pc-body">
         <h3 className="pc-title"><Link to={url}>{product.title}</Link></h3>
         {/* Fixed-height line, so cards with and without reviews stay aligned */}
-        <div className="pc-rating"><StarRating value={product.rating} count={product.reviewCount} size={13} /></div>
+        <div className="pc-rating">
+          <StarRating value={product.rating} count={product.reviewCount} size={13} />
+          <SoldCount count={product.salesCount} className="pc-sold" />
+        </div>
         <p className="pc-price">
           <span>{formatPKR(price)}</span>
           {saving > 0 && <s><span className="sr-only">Previously </span>{formatPKR(was)}</s>}

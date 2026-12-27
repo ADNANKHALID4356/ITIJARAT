@@ -8,9 +8,9 @@ const path = require('path');
 const fs = require('fs');
 const mongoose = require('mongoose');
 const { getUploadUrl } = require('../utils/urlHelpers');
-const { stripComputedFields } = require('../utils/productWriteGuard');
 
 // Typed text becomes a literal pattern, never regex syntax ("(" or ".*" used to crash or match everything)
+const { stripComputedFields } = require('../utils/productWriteGuard');
 const escapeRegex = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Helper function to get optimized image variants
@@ -186,7 +186,7 @@ const upload = multer({
 // Get all products
 // What a product card in a list needs. Internal fields (revenue, views, wholesale
 // contacts, stock per size) and sellers' private contact details stay out of public lists.
-const LIST_FIELDS = 'title description price originalPrice discount image images category mainCategory subCategory brand rating reviewCount stock vendor slug createdAt hasSizes shipping wholesaleAvailable';
+const LIST_FIELDS = 'title description price originalPrice discount image images category mainCategory subCategory brand rating reviewCount salesCount stock vendor slug createdAt hasSizes shipping wholesaleAvailable';
 const LIST_PROJECTION = Object.fromEntries(LIST_FIELDS.split(' ').map((field) => [field, 1]));
 const LIST_VENDOR_FIELDS = 'businessName rating';
 
@@ -317,7 +317,7 @@ const getAllProducts = async (req, res) => {
           sortOption = { price: -1 };
           break;
         case 'popular':
-          sortOption = { soldCount: -1 };
+          sortOption = { salesCount: -1, rating: -1, _id: -1 };
           break;
         case 'rating':
           sortOption = { rating: -1, reviewCount: -1 };
@@ -518,7 +518,7 @@ const getProductById = async (req, res) => {
     if (isValidObjectId) {
       // ⚡ OPTIMIZED: Try database lookup with field selection
       product = await Product.findById(productId)
-        .select('title description price originalPrice discount image images video category mainCategory subCategory brand tags rating reviewCount stock vendor slug metaTitle metaDescription seoKeywords altText canonicalUrl views hasSizes availableSizes sizeStock wholesaleAvailable wholesaleContact wholesalePricing shipping specifications features sku promotion.name promotion.endsAt')
+        .select('title description price originalPrice discount image images video category mainCategory subCategory brand tags rating reviewCount salesCount stock vendor slug metaTitle metaDescription seoKeywords altText canonicalUrl views hasSizes availableSizes sizeStock wholesaleAvailable wholesaleContact wholesalePricing shipping specifications features sku promotion.name promotion.endsAt')
         .populate('vendor', 'businessName email contactPhone rating')
         .populate('mainCategory', 'name')
         .populate('subCategory', 'name')
@@ -571,7 +571,7 @@ const getProduct = async (req, res) => {
     if (isValidObjectId) {
       // ⚡ OPTIMIZED: Try by ID first with field selection
       product = await Product.findById(identifier)
-        .select('title description price originalPrice discount image images video category mainCategory subCategory brand tags rating reviewCount stock vendor slug metaTitle metaDescription seoKeywords altText canonicalUrl views hasSizes availableSizes sizeStock wholesaleAvailable wholesaleContact wholesalePricing shipping specifications features sku promotion.name promotion.endsAt')
+        .select('title description price originalPrice discount image images video category mainCategory subCategory brand tags rating reviewCount salesCount stock vendor slug metaTitle metaDescription seoKeywords altText canonicalUrl views hasSizes availableSizes sizeStock wholesaleAvailable wholesaleContact wholesalePricing shipping specifications features sku promotion.name promotion.endsAt')
         .populate('vendor', 'businessName email contactPhone rating')
         .populate('mainCategory', 'name slug')
         .populate('subCategory', 'name slug')
@@ -582,7 +582,7 @@ const getProduct = async (req, res) => {
     } else {
       // ⚡ OPTIMIZED: Try by slug with field selection
       product = await Product.findOne({ slug: identifier })
-        .select('title description price originalPrice discount image images video category mainCategory subCategory brand tags rating reviewCount stock vendor slug metaTitle metaDescription seoKeywords altText canonicalUrl views hasSizes availableSizes sizeStock wholesaleAvailable wholesaleContact wholesalePricing shipping specifications features sku promotion.name promotion.endsAt')
+        .select('title description price originalPrice discount image images video category mainCategory subCategory brand tags rating reviewCount salesCount stock vendor slug metaTitle metaDescription seoKeywords altText canonicalUrl views hasSizes availableSizes sizeStock wholesaleAvailable wholesaleContact wholesalePricing shipping specifications features sku promotion.name promotion.endsAt')
         .populate('vendor', 'businessName email contactPhone rating')
         .populate('mainCategory', 'name slug')
         .populate('subCategory', 'name slug')
@@ -1342,7 +1342,7 @@ const getFeaturedProducts = async (req, res) => {
       isActive: true,
       stock: { $gt: 100, $lt: 200 }  // Filter products with stock between 100 and 200
     })
-    .sort({ soldCount: -1, rating: -1, reviewCount: -1 })
+    .sort({ salesCount: -1, rating: -1, reviewCount: -1 })
     .limit(limit)
     .lean();
 

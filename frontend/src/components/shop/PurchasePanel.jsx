@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Minus, Plus, RotateCcw, ShieldCheck, ShoppingBag, Store, Truck } from 'lucide-react';
 import StarRating from '../StarRating';
+import SoldCount from '../SoldCount';
 import ProductAlertForm from './ProductAlertForm';
 import SaleBadge from '../SaleBadge';
 import { discountPercent, formatPKR, FREE_SHIPPING_FROM } from '../../utils/pricing';
@@ -75,6 +76,7 @@ const PurchasePanel = ({ product, adding, onAddToCart, onBuyNow }) => {
           ? <StarRating value={product.rating} count={product.reviewCount} size={17} showValue />
           : 'Write the first review'}
       </a>
+      <SoldCount count={product.salesCount} className="ml-3 text-sm font-semibold text-[#C2185B]" />
 
       <div className="mt-4 border-t border-[#EDE5DF] pt-4">
         <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

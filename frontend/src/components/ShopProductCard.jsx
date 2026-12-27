@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Heart, ShoppingBag, Star } from 'lucide-react';
 import LazyImage from './LazyImage';
 import SaleBadge from './SaleBadge';
+import SoldCount from './SoldCount';
+import { formatSold } from '../utils/salesCount';
 import { discountPercent } from '../utils/pricing';
 import { toggleWishlist, useIsSaved } from '../utils/wishlist';
 
@@ -179,9 +181,10 @@ const ShopProductCard = ({
           </p>
         )}
 
-        {/* Star Rating Section (only when the product has real ratings) */}
-        {ratingValue > 0 && (
+        {/* Rating (only real ratings) and units sold (from 5 upwards) */}
+        {(ratingValue > 0 || formatSold(product.salesCount)) && (
         <div className="flex items-center gap-1.5 mt-1.5">
+          {ratingValue > 0 && (<>
           <div className="flex items-center text-[#A66A12]">
             {[...Array(5)].map((_, i) => (
               <Star
@@ -194,6 +197,9 @@ const ShopProductCard = ({
             {ratingValue.toFixed(1)}
             {reviewCount > 0 && <span className="text-[#8B8080] ml-0.5">({reviewCount})</span>}
           </span>
+          </>)}
+          {ratingValue > 0 && formatSold(product.salesCount) && <span aria-hidden="true" className="text-[11px] text-[#B5ABAA]">·</span>}
+          <SoldCount count={product.salesCount} className="text-[11px] font-semibold text-[#C2185B] font-body" />
         </div>
         )}
 

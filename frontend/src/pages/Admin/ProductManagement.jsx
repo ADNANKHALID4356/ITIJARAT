@@ -24,6 +24,7 @@ import axios from 'axios';
 import { getApiUrl, config } from '../../config';
 
 import { getImageUrl as configGetImageUrl } from '../../config';
+import ProductSalesCard from '../../components/admin/ProductSalesCard';
 
 // Helper function to get the correct image URL
 // Use this at the top of the file
@@ -1889,6 +1890,17 @@ const ProductManagement = () => {
                     </div>
                   )}
                 </div>
+
+                {editingProduct && (
+                  <ProductSalesCard
+                    product={editingProduct}
+                    onSaved={(saved) => {
+                      const merge = (p) => (p._id === editingProduct._id ? { ...p, ...saved } : p);
+                      setEditingProduct((p) => (p ? merge(p) : p));
+                      setProducts((list) => list.map(merge));
+                    }}
+                  />
+                )}
 
                 {/* Form Actions */}
                 <div className="flex flex-col sm:flex-row gap-3 pt-6 border-t border-gray-200">

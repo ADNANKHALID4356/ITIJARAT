@@ -8,6 +8,7 @@ const authAdmin = require('../middleware/authAdmin'); // FIXED MIDDLEWARE
 const { uploadSingleProductImage, uploadProductMedia, handleUploadError } = require('../middleware/uploadMiddleware');
 const { optimizeUploadedImages } = require('../middleware/imageOptimization');
 const { getImageUrl } = require('../config/serverConfig');
+const { setManualSales, SalesError } = require('../services/salesCounter');
 const { stripComputedFields } = require('../utils/productWriteGuard');
 
 // Create new product
@@ -420,6 +421,27 @@ router.put('/products/bulk-approval', authAdmin, async (req, res) => {
       message: 'Failed to bulk update product approval status',
       error: error.message
     });
+  }
+});
+
+// Set the units sold outside the website (added to the delivered-order count).
+// Body: { manualSalesCount: integer 0..1,000,000, reason?: string <= 200 chars }
+router.patch('/:id/sales', authAdmin, async (req, res) => {
+  try {
+    const { manualSalesCount, reason } = req.body || {};
+    const product = await setManualSales({
+      productId: req.params.id,
+      value: manualSalesCount,
+      reason,
+      adminId: req.user.id || req.user.userId,
+    });
+    res.json({ success: true, data: product });
+  } catch (error) {
+    if (error instanceof SalesError) {
+      return res.status(error.status).json({ success: false, message: error.message });
+    }
+    console.error('Failed to set manual sales:', error);
+    res.status(500).json({ success: false, message: 'Could not update the sales figure' });
   }
 });
 

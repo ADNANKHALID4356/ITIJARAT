@@ -33,7 +33,7 @@ const idOf = (product) => String(product?._id || product?.id || '');
 const summary = (p) => ({
   _id: idOf(p), slug: p.slug, title: p.title, price: p.price, originalPrice: p.originalPrice,
   image: p.image || p.images?.[0], optimizedImage: p.optimizedImage, stock: p.stock,
-  rating: p.rating, reviewCount: p.reviewCount, hasSizes: p.hasSizes, savedAt: Date.now()
+  rating: p.rating, reviewCount: p.reviewCount, salesCount: p.salesCount, hasSizes: p.hasSizes, savedAt: Date.now()
 });
 
 export const toggleWishlist = (product) => {

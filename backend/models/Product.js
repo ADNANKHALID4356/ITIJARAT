@@ -203,10 +203,32 @@ const productSchema = new mongoose.Schema({
   // Computed from approved reviews (services/reviewService.js) - never set by hand
   rating: { type: Number, default: 0, min: 0, max: 5 },
   reviewCount: { type: Number, default: 0, min: 0 },
-  salesCount: {
+  // Sales shown to customers = autoSalesCount + manualSalesCount (services/salesCounter.js).
+  // None of these may be set from a product form (utils/productWriteGuard.js).
+  salesCount: { type: Number, default: 0, min: 0 },
+  // Units in delivered orders, recalculated from the orders - never set by hand
+  autoSalesCount: { type: Number, default: 0, min: 0 },
+  // Units an admin recorded as sold outside the website
+  manualSalesCount: {
     type: Number,
-    default: 0
+    default: 0,
+    min: [0, 'Sold units cannot be negative'],
+    max: [1000000, 'Sold units must be 1,000,000 or fewer'],
+    validate: { validator: Number.isInteger, message: 'Sold units must be a whole number' }
   },
+  // Last 20 changes to manualSalesCount, newest first
+  manualSalesLog: {
+    type: [{
+      _id: false,
+      from: Number,
+      to: Number,
+      reason: { type: String, maxlength: 200 },
+      by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      at: Date
+    }],
+    default: undefined
+  },
+  salesCountUpdatedAt: { type: Date },
   totalRevenue: {
     type: Number,
     default: 0

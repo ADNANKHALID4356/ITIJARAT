@@ -3,7 +3,7 @@ const path = require('path');
 const fs = require('fs');
 
 // Everything a product card shows, and only products customers can buy.
-const CARD_FIELDS = 'title slug price originalPrice discount image stock rating reviewCount hasSizes shipping';
+const CARD_FIELDS = 'title slug price originalPrice discount image stock rating reviewCount salesCount hasSizes shipping';
 const PUBLIC_PRODUCT = {
   isActive: { $ne: false },
   isVisible: { $ne: false },

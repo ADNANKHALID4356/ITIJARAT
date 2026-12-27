@@ -190,6 +190,7 @@ const orderSchema = new mongoose.Schema({
 // Indexes for better query performance
 orderSchema.index({ email: 1 });
 orderSchema.index({ status: 1 });
+orderSchema.index({ updatedAt: 1 }); // services/salesCounter.js: orders changed since the last run
 orderSchema.index({ 'returnRequest.status': 1, 'returnRequest.requestedAt': -1 }, { sparse: true });
 orderSchema.index({ vendor: 1 });
 orderSchema.index({ orderType: 1 });

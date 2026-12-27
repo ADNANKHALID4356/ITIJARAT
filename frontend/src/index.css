@@ -516,7 +516,10 @@
 .pc-body { display: flex; flex: 1; flex-direction: column; padding: 10px 12px 12px; color: #241A1D; }
 .pc-title { font-family: var(--font-body); font-size: 0.875rem; font-weight: 500; line-height: 1.35; height: 2.7em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pc-title a:hover { color: #5B1830; text-decoration: underline; text-underline-offset: 3px; }
-.pc-rating { height: 20px; margin-top: 4px; font-size: 0.78rem; line-height: 20px; color: #5F5557; }
+.pc-rating { display: flex; align-items: center; gap: 6px; height: 20px; margin-top: 4px; overflow: hidden; white-space: nowrap; font-size: 0.78rem; line-height: 20px; color: #5F5557; }
+/* Units sold: bright crimson (5.5:1 on cream), the separator dot stays muted */
+.pc-sold { color: #C2185B; font-weight: 600; }
+.pc-rating > * + .pc-sold::before { content: '·'; margin-right: 6px; color: #5F5557; opacity: 0.6; font-weight: 400; }
 .pc-price { margin-top: 2px; min-height: 1.6em; font-size: 1.02rem; font-weight: 700; color: #5B1830; }
 .pc-price span, .pc-price s { white-space: nowrap; }
 /* Narrow cards: old price on its own line, with the space kept on every card */

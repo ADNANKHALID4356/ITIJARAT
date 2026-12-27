@@ -615,6 +615,7 @@ app.get('/api/test', (req, res) => {
 const { promotionsHeartbeat, promotionsBeforeOrder, startPromotionScheduler } = require('./services/promotions');
 // Back-in-stock and price-drop alerts (see services/productAlerts.js)
 const { alertsHeartbeat, startAlertScheduler } = require('./services/productAlerts');
+const { startSalesCounter } = require('./services/salesCounter');
 const ORDER_CREATE_PATHS = new Set(['/', '/create', '/with-receipt']);
 app.use('/api/cart', ensureConnection, promotionsHeartbeat, cartRoutes);
 app.use('/api/orders', ensureConnection, (req, res, next) => (req.method === 'POST' && ORDER_CREATE_PATHS.has(req.path) ? promotionsBeforeOrder(req, res, next) : next()), orderRoutes);
@@ -883,6 +884,7 @@ if (!process.env.VERCEL) {
   });
   startPromotionScheduler();
   startAlertScheduler();
+  startSalesCounter(); // keeps Product.salesCount in step with delivered orders
 }
 
 module.exports = app;

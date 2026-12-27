@@ -138,7 +138,7 @@ const findProducts = async (q, categoryIds) => {
         subtitle: [categories[0], p.wholesaleAvailable && 'Wholesale available'].filter(Boolean).join(' · '),
         image: card.image, optimizedImage: card.optimizedImage,
         price: p.price, originalPrice: p.originalPrice > p.price ? p.originalPrice : undefined,
-        rating: p.rating, reviewCount: p.reviewCount, inStock: p.stock > 0, wholesale: Boolean(p.wholesaleAvailable),
+        rating: p.rating, reviewCount: p.reviewCount, salesCount: p.salesCount, inStock: p.stock > 0, wholesale: Boolean(p.wholesaleAvailable),
         // the fields the shared product card and add-to-cart need
         _id: String(p._id), slug: p.slug, stock: p.stock, hasSizes: Boolean(p.hasSizes)
       }
