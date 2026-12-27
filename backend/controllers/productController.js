@@ -11,6 +11,7 @@ const { getUploadUrl } = require('../utils/urlHelpers');
 
 // Typed text becomes a literal pattern, never regex syntax ("(" or ".*" used to crash or match everything)
 const { stripComputedFields } = require('../utils/productWriteGuard');
+const { fileExists } = require('../utils/fileExists');
 const escapeRegex = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Helper function to get optimized image variants
@@ -28,13 +29,7 @@ const getOptimizedImagePaths = (originalPath) => {
   const absoluteBase = path.join(uploadsDir, relativeBase);
   
   // Check which variants actually exist
-  const checkFileExists = (filePath) => {
-    try {
-      return fs.existsSync(filePath);
-    } catch {
-      return false;
-    }
-  };
+  const checkFileExists = fileExists; // cached: utils/fileExists.js
   
   const result = {
     original: originalPath,

@@ -1,6 +1,7 @@
 /** What every storefront product card needs, shared by the homepage and recommendations. */
 const path = require('path');
 const fs = require('fs');
+const { fileExists } = require('../utils/fileExists');
 
 // Everything a product card shows, and only products customers can buy.
 const CARD_FIELDS = 'title slug price originalPrice discount image stock rating reviewCount salesCount hasSizes shipping';
@@ -24,13 +25,7 @@ const getOptimizedImagePaths = (originalPath) => {
   const absoluteBase = path.join(uploadsDir, relativeBase);
   
   // Check which variants actually exist
-  const checkFileExists = (filePath) => {
-    try {
-      return fs.existsSync(filePath);
-    } catch {
-      return false;
-    }
-  };
+  const checkFileExists = fileExists; // cached: utils/fileExists.js
   
   const result = {
     original: originalPath,

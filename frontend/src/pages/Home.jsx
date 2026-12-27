@@ -10,10 +10,17 @@ import { categoryUrl, CustomerReviews, ProductRow, PromiseRibbon, RowSkeleton } 
 import BestSellers from '../components/home/BestSellers';
 import FeaturedSpotlight from '../components/home/FeaturedSpotlight';
 
+/** The homepage data index.html started fetching early, used once (null when absent or failed). */
+const takeEarlyHomeData = () => {
+  const early = window.__IT_HOME_DATA__;
+  window.__IT_HOME_DATA__ = undefined;
+  return early || null;
+};
+
 const Home = () => {
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: ['homepage-all'],
-    queryFn: async () => (await axios.get('/api/homepage/all-data')).data,
+    queryFn: async () => (await takeEarlyHomeData()) || (await axios.get('/api/homepage/all-data')).data,
     staleTime: 30 * 1000, // refresh quickly to show admin changes
     gcTime: 5 * 60 * 1000,
     refetchOnWindowFocus: true,

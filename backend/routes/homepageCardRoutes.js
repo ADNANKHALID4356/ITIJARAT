@@ -9,6 +9,7 @@ const cacheService = require('../services/cacheService');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const { fileExists } = require('../utils/fileExists');
 
 // Cache duration constants (in seconds)
 const HOMEPAGE_CACHE = 3600; // 1 hour - homepage content changes infrequently
@@ -57,13 +58,7 @@ const getOptimizedImagePaths = (originalPath) => {
   const absoluteBase = path.join(uploadsDir, relativeBase);
   
   // Check which variants actually exist
-  const checkFileExists = (filePath) => {
-    try {
-      return fs.existsSync(filePath);
-    } catch {
-      return false;
-    }
-  };
+  const checkFileExists = fileExists; // cached: utils/fileExists.js
   
   const result = {
     original: originalPath,

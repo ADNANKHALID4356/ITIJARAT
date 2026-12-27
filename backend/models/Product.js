@@ -377,7 +377,7 @@ productSchema.index({ isActive: 1, isVisible: 1 });
 productSchema.index({ createdAt: -1 });
 // SEO Indexes
 productSchema.index({ seoKeywords: 1 });
-productSchema.index({ 'title': 'text', 'description': 'text', 'metaTitle': 'text', 'metaDescription': 'text' });
+// (MongoDB allows one text index per collection: the title/description one above.)
 // Wholesale Index
 productSchema.index({ wholesaleAvailable: 1, isActive: 1 });
 
