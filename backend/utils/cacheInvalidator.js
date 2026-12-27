@@ -10,6 +10,8 @@ class CacheInvalidator {
       await cacheService.clearPattern('cache:/products*');
       await cacheService.clearPattern('cache:/categories*');
       await cacheService.clearPattern('cache:/*'); // Clear all cache as products affect many pages
+      // Products appear on the homepage too: move the storefront version on (lazy require: no cycle)
+      await require('../services/homepageCache').invalidateStorefront();
       logger.debug('Product caches invalidated');
     } catch (error) {
       logger.error('Error invalidating product caches:', error);

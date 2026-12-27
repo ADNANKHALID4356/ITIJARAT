@@ -4,6 +4,7 @@ const Category = require('../models/Category');
 const Product = require('../models/Product');
 const authAdmin = require('../middleware/authAdmin');
 const cacheService = require('../services/cacheService');
+const { invalidateStorefront } = require('../services/homepageCache');
 
 // Cache durations (in seconds)
 const CATEGORY_CACHE = 3600; // 1 hour - categories change rarely
@@ -159,7 +160,7 @@ router.post('/', authAdmin, async (req, res) => {
     await category.save();
     
     // Invalidate category caches
-    await cacheService.clearPattern('cache:*/categories*');
+    await invalidateStorefront(); // the menu, category pages and homepage show categories
     
     // Populate the response
     const populatedCategory = await Category.findById(category._id)
@@ -204,7 +205,7 @@ router.put('/:id', authAdmin, async (req, res) => {
     }
 
     // Invalidate category caches
-    await cacheService.clearPattern('cache:*/categories*');
+    await invalidateStorefront(); // the menu, category pages and homepage show categories
 
     res.json(category);
   } catch (error) {
@@ -231,7 +232,7 @@ router.delete('/:id', authAdmin, async (req, res) => {
     }
 
     // Invalidate category caches
-    await cacheService.clearPattern('cache:*/categories*');
+    await invalidateStorefront(); // the menu, category pages and homepage show categories
 
     res.json({ message: 'Category and its subcategories deleted successfully' });
   } catch (error) {

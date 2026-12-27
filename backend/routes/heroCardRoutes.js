@@ -16,8 +16,7 @@ const HeroCard = require('../models/HeroCard');
 const authAdmin = require('../middleware/authAdmin');
 const { safeImageFilter } = require('../middleware/uploadGuard');
 const { optimizeUploadedImages } = require('../middleware/imageOptimization');
-const cacheService = require('../services/cacheService');
-const { purgeCloudflareUrls } = require('../services/cloudflarePurge');
+const { invalidateStorefront } = require('../services/homepageCache');
 
 const router = express.Router();
 
@@ -100,12 +99,7 @@ const discardUpload = (req) => {
   if (req.file) removeImageFiles(PUBLIC_PREFIX + req.file.filename);
 };
 
-const invalidateHomepage = async () => {
-  await cacheService.del('cache:/api/homepage/all-data');
-  await cacheService.clearPattern('homepage');
-  const siteUrl = process.env.SITE_URL || 'https://internationaltijarat.com';
-  purgeCloudflareUrls([`${siteUrl}/api/homepage/all-data`, `${siteUrl}/`]);
-};
+const invalidateHomepage = invalidateStorefront; // server cache, storefront version, Cloudflare
 
 const parseBool = (value, fallback) => {
   if (value === undefined) return fallback;

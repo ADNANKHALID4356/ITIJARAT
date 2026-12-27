@@ -9,6 +9,10 @@ const FeaturedProducts = require('../models/FeaturedProducts');
 const Product = require('../models/Product');
 const Review = require('../models/Review');
 const cacheService = require('../services/cacheService');
+const authAdmin = require('../middleware/authAdmin');
+const { loadHomepageCards } = require('../services/homepageCards');
+const { getStorefrontVersion } = require('../services/storefrontVersion');
+const { invalidateStorefront } = require('../services/homepageCache');
 const { getBestSellers } = require('../services/bestSellers');
 const { CARD_FIELDS, PUBLIC_PRODUCT, getOptimizedImagePaths, withCardImage } = require('../services/productCards');
 
@@ -31,18 +35,22 @@ const shorten = (text = '', max = 180) => (text.length <= max ? text : `${text.s
  * - Server-side caching (1 hour)
  * - Combined response (1 HTTP request)
  */
-router.get('/all-data', cacheService.middleware(HOMEPAGE_CACHE_TTL), async (req, res) => {
+// The server keeps one cached copy, whatever ?v= says (services/homepageCache.js
+// drops it on every change), so made-up versions cannot fill the cache.
+const versionedCaching = async (req, res, next) => {
+  const asked = Number(req.query.v);
+  const current = asked ? await getStorefrontVersion() : 0;
+  // ?v=<current version>: this address only ever holds this content, so Cloudflare
+  // and browsers may keep it. Anything else (no or old version): short lifetimes.
+  res.set(asked && asked === current
+    ? { 'Cache-Control': 'public, max-age=86400', 'CDN-Cache-Control': 'public, max-age=86400', 'Vary': 'Accept-Encoding' }
+    : { 'Cache-Control': 'public, max-age=30, must-revalidate', 'CDN-Cache-Control': 'public, max-age=60', 'Vary': 'Accept-Encoding' });
+  next();
+};
+
+router.get('/all-data', versionedCaching, cacheService.middleware(HOMEPAGE_CACHE_TTL, { key: 'cache:/api/homepage/all-data' }), async (req, res) => {
   try {
-    // Cloudflare caches this for 5 minutes for performance.
-    // Whenever admin saves banners / featured / premium / static categories,
-    // the backend calls the Cloudflare Purge API to bust this URL automatically.
-    // Users always see fresh data after an admin edit — no manual CF dashboard purge needed.
-    // The server-side Node.js cache (1 hour) is also cleared on every admin save.
-    res.set({
-      'Cache-Control': 'public, max-age=30, must-revalidate',  // Browser: 30s
-      'CDN-Cache-Control': 'public, max-age=300',               // Cloudflare: 5 min
-      'Vary': 'Accept-Encoding'
-    });
+    // Cache lifetimes are set by versionedCaching above (see services/storefrontVersion.js).
     
     console.log('🚀 Fetching all homepage data (parallel queries)...');
     const startTime = Date.now();
@@ -57,7 +65,8 @@ router.get('/all-data', cacheService.middleware(HOMEPAGE_CACHE_TTL), async (req,
       newArrivals,
       heroCards,
       bestSellers,
-      reviews
+      reviews,
+      homepageCards
     ] = await Promise.all([
       // 1. Hero Banner Slides
       HomepageBanner.findOne()
@@ -129,7 +138,10 @@ router.get('/all-data', cacheService.middleware(HOMEPAGE_CACHE_TTL), async (req,
         .populate({ path: 'product', match: PUBLIC_PRODUCT, select: 'title slug image' })
         .sort({ createdAt: -1 })
         .limit(ROW_SIZE)
-        .lean()
+        .lean(),
+
+      // 10. Category cards below the hero (also served alone at /api/homepage/cards)
+      loadHomepageCards()
     ]);
 
     // Category rows show the admin's picks first, then fill up from the same
@@ -203,6 +215,8 @@ router.get('/all-data', cacheService.middleware(HOMEPAGE_CACHE_TTL), async (req,
 
     // Construct optimized response
     const responseData = {
+      homepageCards,
+
       heroCards: (heroCards || []).map(card => ({
         _id: card._id,
         heading: card.heading,
@@ -337,9 +351,9 @@ router.get('/all-data', cacheService.middleware(HOMEPAGE_CACHE_TTL), async (req,
  * POST /api/homepage/clear-cache
  * Admin endpoint to manually clear homepage cache
  */
-router.post('/clear-cache', async (req, res) => {
+router.post('/clear-cache', authAdmin, async (req, res) => {
   try {
-    cacheService.clearPattern('cache:*/homepage*');
+    await invalidateStorefront();
     console.log('✅ Homepage cache cleared successfully');
     res.json({
       success: true,

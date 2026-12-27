@@ -143,8 +143,10 @@ class CacheService {
     };
   }
 
-  // Cache middleware for Express routes
-  middleware(duration = 1800) {
+  // Cache middleware for Express routes.
+  // options.key: one fixed cache key, for routes whose response does not depend on
+  // the query string (e.g. a cache-busting ?v= parameter must not create new entries).
+  middleware(duration = 1800, options = {}) {
     return async (req, res, next) => {
       // Skip cache for non-GET requests
       if (req.method !== 'GET') {
@@ -159,7 +161,7 @@ class CacheService {
       // Create a consistent cache key with prefix
       const cacheKey = `cache:${req.originalUrl || req.url}`;
 
-      const key = `cache:${req.originalUrl}`;
+      const key = options.key || `cache:${req.originalUrl}`;
       
       try {
         const cached = await this.get(key);

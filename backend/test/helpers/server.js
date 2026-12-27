@@ -79,7 +79,7 @@ const request = (api) => async (method, pathname, { body, token, headers = {}, f
   const text = await res.text();
   let json = null;
   try { json = text ? JSON.parse(text) : null; } catch { json = { raw: text }; }
-  return { status: res.status, body: json };
+  return { status: res.status, body: json, headers: res.headers };
 };
 
 module.exports = { startServer, request };

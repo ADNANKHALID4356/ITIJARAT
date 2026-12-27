@@ -1,15 +1,9 @@
 const HomepageStaticCategory = require('../models/HomepageStaticCategory');
-const cacheService = require('../services/cacheService');
-const { purgeCloudflareUrls } = require('../services/cloudflarePurge');
+const { invalidateStorefront } = require('../services/homepageCache');
 
-const SITE_URL = process.env.SITE_URL || 'https://internationaltijarat.com';
-const HOMEPAGE_CACHE_KEY = 'cache:/api/homepage/all-data';
 
 // Helper: clear server cache and Cloudflare edge cache after any homepage change
-const invalidateHomepageCache = async () => {
-  await cacheService.del(HOMEPAGE_CACHE_KEY);
-  purgeCloudflareUrls([`${SITE_URL}/api/homepage/all-data`, `${SITE_URL}/`]);
-};
+const invalidateHomepageCache = invalidateStorefront; // server cache, storefront version, Cloudflare
 
 // Get all static categories
 const getStaticCategories = async (req, res) => {

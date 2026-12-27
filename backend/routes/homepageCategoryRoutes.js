@@ -7,6 +7,7 @@ const HomepageCategory = require('../models/HomepageCategory');
 const Category = require('../models/Category');
 const authAdmin = require('../middleware/authAdmin');
 const cacheService = require('../services/cacheService');
+const { invalidateStorefront } = require('../services/homepageCache');
 const { optimizeUploadedImages } = require('../middleware/imageOptimization');
 
 // Cache duration constants (in seconds)
@@ -123,7 +124,7 @@ router.post('/', authAdmin, upload.single('image'), optimizeUploadedImages({
     await homepageCategory.save();
     
     // Clear homepage cache
-    cacheService.clearPattern('cache:*/homepage*');
+    await invalidateStorefront();
     
     res.status(201).json(homepageCategory);
   } catch (error) {
@@ -152,7 +153,7 @@ router.delete('/:id', authAdmin, async (req, res) => {
     await HomepageCategory.findByIdAndDelete(req.params.id);
     
     // Clear homepage cache
-    cacheService.clearPattern('cache:*/homepage*');
+    await invalidateStorefront();
     
     res.json({ 
       success: true,
@@ -175,7 +176,7 @@ router.put('/reorder', authAdmin, async (req, res) => {
     ));
 
     // Clear homepage cache
-    cacheService.clearPattern('cache:*/homepage*');
+    await invalidateStorefront();
 
     res.json({ message: 'Categories reordered successfully' });
   } catch (error) {

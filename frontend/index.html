@@ -40,12 +40,16 @@
     
     <!-- Phase 5: Preload critical resources for sub-1-second load -->
     <!-- NOTE: Do NOT modulepreload /src/main.jsx - Vite transforms it, raw JSX has wrong MIME type -->
-    <!-- Homepage data, requested while the app's JavaScript downloads. Only on the
-         homepage (a site-wide prefetch fetched it on every page, and the homepage then
-         fetched it a second time). src/pages/Home.jsx uses this response once. -->
+    <!-- Homepage data, requested while the app's JavaScript downloads, on the homepage
+         only. Asked for under the current storefront version, so admin changes show at
+         once while unchanged data still comes from the caches (src/utils/storefront.js,
+         which uses this response once). -->
     <script>
     if (location.pathname === '/' && window.fetch) {
-      window.__IT_HOME_DATA__ = fetch('/api/homepage/all-data', { credentials: 'same-origin' })
+      window.__IT_HOME_DATA__ = fetch('/api/storefront/version', { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : {}; })
+        .catch(function () { return {}; })
+        .then(function (d) { return fetch('/api/homepage/all-data' + (d && d.v ? '?v=' + d.v : ''), { credentials: 'same-origin' }); })
         .then(function (r) { return r.ok ? r.json() : null; })
         .catch(function () { return null; });
     }

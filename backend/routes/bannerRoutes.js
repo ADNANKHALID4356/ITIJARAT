@@ -6,6 +6,7 @@ const HomepageBanner = require('../models/HomepageBanner');
 const { authenticateAdmin } = require('../middleware/auth');
 const { uploadBannerImage, uploadBannerSlide } = require('../middleware/uploadMiddleware');
 const cacheService = require('../services/cacheService');
+const { invalidateStorefront } = require('../services/homepageCache');
 const { purgeCloudflareUrls } = require('../services/cloudflarePurge');
 
 // Configuration constants
@@ -23,7 +24,7 @@ const clearBannerCaches = async () => {
         await cacheService.del('cache:/api/homepage/banners');
         await cacheService.del('cache:/api/homepage/banners?all=true');
         await cacheService.del('homepage_banner');
-        await cacheService.del('cache:/api/homepage/all-data');
+        await invalidateStorefront();
 
         const siteUrl = process.env.SITE_URL || 'https://internationaltijarat.com';
         purgeCloudflareUrls([

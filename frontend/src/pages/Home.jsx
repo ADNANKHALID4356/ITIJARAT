@@ -1,7 +1,7 @@
 // src/pages/Home.jsx
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import axios from 'axios';
+import { homeQuery } from '../utils/storefront';
 
 import HeroSection from '../components/HeroSection';
 import HeroCardCarousel, { HeroCardCarouselSkeleton } from '../components/HeroCardCarousel';
@@ -10,22 +10,9 @@ import { categoryUrl, CustomerReviews, ProductRow, PromiseRibbon, RowSkeleton } 
 import BestSellers from '../components/home/BestSellers';
 import FeaturedSpotlight from '../components/home/FeaturedSpotlight';
 
-/** The homepage data index.html started fetching early, used once (null when absent or failed). */
-const takeEarlyHomeData = () => {
-  const early = window.__IT_HOME_DATA__;
-  window.__IT_HOME_DATA__ = undefined;
-  return early || null;
-};
-
 const Home = () => {
-  const { data, isPending, isError, refetch } = useQuery({
-    queryKey: ['homepage-all'],
-    queryFn: async () => (await takeEarlyHomeData()) || (await axios.get('/api/homepage/all-data')).data,
-    staleTime: 30 * 1000, // refresh quickly to show admin changes
-    gcTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true
-  });
+  // Versioned request: fresh right after an admin change, cached otherwise (utils/storefront.js)
+  const { data, isPending, isError, refetch } = useQuery(homeQuery);
 
   const rows = data?.specialProducts || {};
   const sections = (data?.staticCategories || []).filter((s) => s?.category?.name);
@@ -40,7 +27,7 @@ const Home = () => {
       {isPending ? <HeroCardCarouselSkeleton />
         : data?.heroCards?.length > 0 ? <HeroCardCarousel cards={data.heroCards} />
           : <HeroSection banners={data?.banners || []} hideCards />}
-      <DynamicHomepageCards />
+      <DynamicHomepageCards cards={data?.homepageCards} loading={isPending} />
 
       <div className="home-stack">
         {isPending && <><RowSkeleton /><RowSkeleton /></>}

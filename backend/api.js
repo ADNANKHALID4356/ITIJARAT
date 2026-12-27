@@ -673,6 +673,16 @@ app.use('/api/homepage/categories', ensureConnection, require('./routes/homepage
 app.use('/api/homepage/static-categories', ensureConnection, require('./routes/homepageStaticCategoryRoutes'));
 app.use('/api/homepage/cards', ensureConnection, homepageCardRoutes);
 app.use('/api/homepage/hero-cards', ensureConnection, require('./routes/heroCardRoutes'));
+
+// Storefront version (services/storefrontVersion.js): the storefront adds it to
+// /api/homepage/all-data?v=..., so admin changes show at once despite edge and
+// browser caches. Tiny, never cached, and deliberately outside /api/homepage/
+// (Cloudflare caches that whole path).
+const { getStorefrontVersion } = require('./services/storefrontVersion');
+app.get('/api/storefront/version', ensureConnection, async (req, res) => {
+  res.set({ 'Cache-Control': 'no-store', 'CDN-Cache-Control': 'no-store' });
+  res.json({ v: await getStorefrontVersion() });
+});
 app.use('/api/banner', ensureConnection, bannerRoutes);
 app.use('/api/homepage/banners', ensureConnection, bannerRoutes);
 

@@ -6,10 +6,11 @@ const { authenticateAdmin } = require('../middleware/auth');
 const { uploadSingle } = require('../middleware/uploadMiddleware');
 const { optimizeUploadedImages } = require('../middleware/imageOptimization');
 const cacheService = require('../services/cacheService');
+const { invalidateStorefront } = require('../services/homepageCache');
+const { loadHomepageCards } = require('../services/homepageCards');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
-const { fileExists } = require('../utils/fileExists');
 
 // Cache duration constants (in seconds)
 const HOMEPAGE_CACHE = 3600; // 1 hour - homepage content changes infrequently
@@ -43,87 +44,12 @@ const upload = multer({
   }
 });
 
-// Helper function to get optimized image paths with file existence check
-const getOptimizedImagePaths = (originalPath) => {
-  if (!originalPath) return null;
-  
-  const ext = path.extname(originalPath);
-  const basePathWithoutExt = originalPath.replace(ext, '');
-  
-  // Convert /uploads/homepage-cards/image.jpg to absolute path
-  const uploadsDir = path.join(__dirname, '..', 'uploads');
-  const relativeBase = basePathWithoutExt.startsWith('/uploads/') 
-    ? basePathWithoutExt.replace('/uploads/', '')
-    : basePathWithoutExt;
-  const absoluteBase = path.join(uploadsDir, relativeBase);
-  
-  // Check which variants actually exist
-  const checkFileExists = fileExists; // cached: utils/fileExists.js
-  
-  const result = {
-    original: originalPath,
-    webp: {},
-    avif: {}
-  };
-  
-  // Check WebP variants
-  const webpSizes = ['300w', '600w', '1200w', 'full'];
-  webpSizes.forEach(size => {
-    const suffix = size === 'full' ? '.webp' : `-${size}.webp`;
-    const absolutePath = `${absoluteBase}${suffix}`;
-    const relativePath = `${basePathWithoutExt}${suffix}`;
-    
-    if (checkFileExists(absolutePath)) {
-      result.webp[size] = relativePath;
-    }
-  });
-  
-  // Check AVIF variants
-  const avifSizes = ['300w', '600w', '1200w', 'full'];
-  avifSizes.forEach(size => {
-    const suffix = size === 'full' ? '.avif' : `-${size}.avif`;
-    const absolutePath = `${absoluteBase}${suffix}`;
-    const relativePath = `${basePathWithoutExt}${suffix}`;
-    
-    if (checkFileExists(absolutePath)) {
-      result.avif[size] = relativePath;
-    }
-  });
-  
-  return result;
-};
 
 // GET /api/homepage/cards - Get all homepage cards
 router.get('/', cacheService.middleware(HOMEPAGE_CACHE), async (req, res) => {
   try {
-    const cards = await HomepageCard.find({ isActive: true })
-      .sort({ order: 1 })
-      .populate('mainCategory', 'name')
-      .populate('subcategoryItems.category', 'name');
-    
-    // Add optimized image paths for each card
-    const cardsWithOptimizedImages = cards.map(card => {
-      const cardObj = card.toObject();
-      
-      // Add optimized paths for main image
-      if (cardObj.mainImage) {
-        const fullPath = `/uploads/homepage-cards/${cardObj.mainImage}`;
-        cardObj.optimizedMainImage = getOptimizedImagePaths(fullPath);
-      }
-      
-      // Add optimized paths for subcategory images
-      if (cardObj.subcategoryItems && cardObj.subcategoryItems.length > 0) {
-        cardObj.optimizedSubcategoryItems = cardObj.subcategoryItems.map(item => {
-          const fullPath = `/uploads/homepage-cards/${item.image}`;
-          return {
-            ...item,
-            optimizedImage: getOptimizedImagePaths(fullPath)
-          };
-        });
-      }
-      
-      return cardObj;
-    });
+    // Shared with the homepage bundle (GET /api/homepage/all-data)
+    const cardsWithOptimizedImages = await loadHomepageCards();
       
     res.json({
       success: true,
@@ -304,7 +230,7 @@ router.post('/', authenticateAdmin, upload.fields([
     await newCard.save();
 
     // Clear homepage cache
-    cacheService.clearPattern('cache:*/homepage*');
+    await invalidateStorefront();
 
     // Populate the response
     await newCard.populate('mainCategory', 'name');
@@ -427,7 +353,7 @@ router.put('/:id', authenticateAdmin, upload.fields([
     await card.save();
     
     // Clear homepage cache
-    cacheService.clearPattern('cache:*/homepage*');
+    await invalidateStorefront();
     
     await card.populate('mainCategory', 'name');
     await card.populate('subcategoryItems.category', 'name');
@@ -495,7 +421,7 @@ router.delete('/:id', authenticateAdmin, async (req, res) => {
     await HomepageCard.findByIdAndDelete(id);
 
     // Clear homepage cache
-    cacheService.clearPattern('cache:*/homepage*');
+    await invalidateStorefront();
 
     res.json({
       success: true,

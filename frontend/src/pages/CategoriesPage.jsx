@@ -7,6 +7,7 @@ import API from '../api';
 import LazyImage from '../components/LazyImage';
 import { categoryUrl } from '../components/home/HomeSections';
 import { generateCanonicalUrl } from '../utils/seoHelpers';
+import { homeQuery } from '../utils/storefront';
 
 const SHORTCUTS = [
   { icon: LayoutGrid, title: 'All products', to: '/products' },
@@ -43,11 +44,7 @@ const CategoriesPage = () => {
     queryFn: async () => (await API.get('/categories')).data,
     staleTime: 5 * 60 * 1000
   });
-  const { data: home } = useQuery({
-    queryKey: ['homepage-all'],
-    queryFn: async () => (await API.get('/homepage/all-data')).data,
-    staleTime: 30 * 1000
-  });
+  const { data: home } = useQuery(homeQuery); // shared with the homepage
   const pictures = new Map((home?.categories || []).map((c) => [c.name, c]));
   const main = categories.filter((c) => !c.parentCategory);
 

@@ -1,6 +1,7 @@
 const Category = require('../models/Category');
 const FooterCategories = require('../models/FooterCategories');
 const mongoose = require('mongoose');
+const { invalidateStorefront } = require('../services/homepageCache');
 
 // Get all ADMIN categories (exclude vendor categories)
 const getAdminCategories = async (req, res) => {
@@ -109,6 +110,7 @@ const addAdminCategory = async (req, res) => {
     
     const category = new Category(categoryData);
     await category.save();
+    await invalidateStorefront(); // the menu, category pages and homepage show categories
     
     console.log('✅ Admin category created successfully:', category._id);
     
@@ -161,6 +163,8 @@ const updateAdminCategory = async (req, res) => {
       });
     }
 
+    await invalidateStorefront();
+
     res.json({
       success: true,
       message: 'Admin category updated successfully',
@@ -211,6 +215,8 @@ const deleteAdminCategory = async (req, res) => {
         message: 'Admin category not found'
       });
     }
+
+    await invalidateStorefront();
 
     res.json({
       success: true,
@@ -321,6 +327,7 @@ const updateFooterCategories = async (req, res) => {
     
     const adminId = req.admin?.id || req.admin?._id || 'unknown';
     const config = await FooterCategories.updateConfiguration(categories, adminId);
+    await invalidateStorefront();
     
     console.log(`✅ Footer categories updated: ${categories.length} categories`);
     

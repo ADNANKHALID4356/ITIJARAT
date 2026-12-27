@@ -1,52 +1,33 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import API from '../api';
 import { getImageUrl } from '../config';
 import LazyImage from './LazyImage';
 
-const CACHE_DURATION = 30000; // 30 seconds - Preserved exactly
-
-const DynamicHomepageCards = () => {
-  // --- LOGIC AND CACHING: 100% PRESERVED AND UNTOUCHED ---
-  const [cards, setCards] = useState([]);
-  const [loading, setLoading] = useState(true);
-  
-  const cache = useRef({
-    cards: { data: null, timestamp: 0 }
-  });
+/**
+ * The four admin-managed category cards below the hero.
+ *
+ * The homepage passes the cards from its single data request (homepageCards in
+ * /api/homepage/all-data), so they are as fresh as the rest of the page. Only
+ * when that data has no cards field (an older server) does the component
+ * fetch /api/homepage/cards itself.
+ */
+const DynamicHomepageCards = ({ cards: givenCards, loading: givenLoading = false }) => {
+  const [fetchedCards, setFetchedCards] = useState(null);
+  const needsOwnFetch = !givenLoading && givenCards === undefined;
 
   useEffect(() => {
-    fetchCards();
-  }, []);
+    if (!needsOwnFetch || fetchedCards) return undefined;
+    let live = true;
+    API.get('/homepage/cards')
+      .then((response) => { if (live) setFetchedCards(response.data.cards || []); })
+      .catch(() => { if (live) setFetchedCards([]); });
+    return () => { live = false; };
+  }, [needsOwnFetch, fetchedCards]);
 
-  const fetchCards = async () => {
-    const now = Date.now();
-    if (cache.current.cards.data && now - cache.current.cards.timestamp < CACHE_DURATION) {
-      console.log('Using cached homepage cards data');
-      setCards(cache.current.cards.data);
-      setLoading(false);
-      return;
-    }
-
-    console.log('Fetching fresh homepage cards data');
-    try {
-      const response = await API.get('/homepage/cards');
-      const data = response.data.cards || [];
-      console.log('Homepage cards received:', data.length);
-      setCards(data);
-      
-      cache.current.cards = {
-        data: data,
-        timestamp: now
-      };
-    } catch (err) {
-      console.error('Error fetching homepage cards:', err);
-      setCards([]);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const cards = givenCards || fetchedCards || [];
+  const loading = givenLoading || (needsOwnFetch && !fetchedCards);
 
   const getCardImageUrl = (card) => {
     if (card.type === 'main-category' && card.mainImage) {
