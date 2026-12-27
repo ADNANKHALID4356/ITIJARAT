@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Building2, Clock, Layers, Recycle, Search, Store, X } from 'lucide-react';
 import LazyImage from './LazyImage';
@@ -26,7 +26,17 @@ const Thumb = ({ item }) => (item.image
  * categories, wholesale, used items and property while typing; recent
  * searches when the field is empty. ARIA combobox, usable by keyboard.
  */
+// Phones: a short placeholder, so the box is not cut off beside the menu button
+const NARROW = '(max-width: 639px)';
+const subscribeNarrow = (cb) => {
+  const mq = window.matchMedia(NARROW);
+  mq.addEventListener('change', cb);
+  return () => mq.removeEventListener('change', cb);
+};
+const useNarrow = () => useSyncExternalStore(subscribeNarrow, () => window.matchMedia(NARROW).matches, () => false);
+
 const SiteSearch = () => {
+  const narrow = useNarrow();
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
   const listId = useId();
@@ -125,7 +135,7 @@ const SiteSearch = () => {
           onChange={(e) => { setValue(e.target.value); setOpen(true); }}
           onFocus={() => { setRecent(getRecentSearches()); setOpen(true); }}
           onKeyDown={onKeyDown}
-          placeholder="Search products & more"
+          placeholder={narrow ? 'Search' : 'Search products & more'}
           className="nav-search-input"
         />
         {value && (

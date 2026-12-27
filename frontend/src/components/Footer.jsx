@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight } from 'lucide-react';
 import API from '../api';
-import { categoryUrl } from './home/HomeSections';
+import { categoryUrl } from '../utils/categoryUrl';
 import { PROMISES } from '../utils/promises';
 import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import { OPEN_COOKIE_SETTINGS } from './CookieConsent';

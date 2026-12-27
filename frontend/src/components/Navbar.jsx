@@ -1,12 +1,11 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import React from "react";
 import { Link, NavLink } from "react-router-dom";
 import SiteSearch from "./SiteSearch";
 import { useCart } from "../contexts/CartContext";
 import { useAuth } from "../contexts/AuthContext";
 import { useVendorAuth } from "../contexts/VendorAuthContext";
 import { useSiteSettings } from "../contexts/SiteSettingsContext";
-import API from "../api";
+import { CategoryDrawer, CategoryDropdown } from "./nav/CategoryMenu";
 
 // Icons - Preserved exactly
 const ShoppingCartIcon = (props) => (
@@ -28,44 +27,10 @@ const UserIcon = (props) => (
 );
 
 const Navbar = () => {
-  // --- LOGIC SECTION: Preserved 100% untouched ---
-  const [catOpen, setCatOpen] = useState(false);
-  const [hoveredCategory, setHoveredCategory] = useState(null);
-  const [submenuPosition, setSubmenuPosition] = useState(0);
-  const categoriesRef = useRef(null);
-  const hoverTimeoutRef = useRef(null);
-  
   const { cartStats } = useCart();
   const { isAuthenticated, user, logout } = useAuth();
   const { isAuthenticated: isVendorAuthenticated, vendor, logout: vendorLogout } = useVendorAuth();
   const { headerLogoSrc } = useSiteSettings();
-
-  // Shared with the footer through the React Query cache, so it is fetched once
-  const { data: categoryList, isPending: loadingCategories } = useQuery({
-    queryKey: ['categories'],
-    queryFn: async () => (await API.get('/categories')).data,
-    staleTime: 5 * 60 * 1000
-  });
-  const categories = useMemo(() => {
-    const list = Array.isArray(categoryList) ? categoryList : [];
-    const byMain = {};
-    list.filter((cat) => !cat.parentCategory).forEach((main) => {
-      byMain[main.name] = list
-        .filter((cat) => (cat.parentCategory?._id || cat.parentCategory) === main._id)
-        .map((sub) => sub.name);
-    });
-    return byMain;
-  }, [categoryList]);
-
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (categoriesRef.current && !categoriesRef.current.contains(e.target)) {
-        setCatOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
 
   const mainPages = [
     { label: "Home", path: "/" },
@@ -104,6 +69,10 @@ const Navbar = () => {
               }}
             />
           </Link>
+
+          {/* Shop by category, between logo and search: dropdown (md+), slide-in panel (phones) */}
+          <div className="hidden md:block"><CategoryDropdown variant="header" /></div>
+          <div className="md:hidden"><CategoryDrawer /></div>
 
           {/* Search Bar - Stretched across entire remaining space */}
           <div className="flex-1 mx-2 sm:mx-3 lg:mx-4 min-w-0">
@@ -208,48 +177,9 @@ const Navbar = () => {
           <nav className="hidden md:flex items-center h-10 justify-between">
             
             {/* Left Group: Browse All + Main Nav Links */}
-            <div className="flex items-center space-x-2 sm:space-x-4 h-full">
+            <div className="flex items-center space-x-2 lg:space-x-4 h-full">
               {/* All Categories Dropdown - Placed on the Left */}
-              <div className="relative flex-shrink-0" ref={categoriesRef} onMouseEnter={() => setCatOpen(true)} onMouseLeave={() => setCatOpen(false)}>
-                <button className="bg-[#5B1830] hover:bg-[#350A1B] flex items-center space-x-1.5 px-3 py-1 rounded text-white text-xs font-semibold uppercase tracking-wider shadow-xs transition-colors cursor-pointer font-body">
-                  <svg className="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" strokeWidth="2" /></svg>
-                  <span className="text-white">Browse All</span>
-                </button>
-
-                {catOpen && (
-                  <div className="absolute left-0 mt-1 w-64 z-50 bg-white rounded-lg shadow-xl border border-[#E8DED8] overflow-visible">
-                    <div className="max-h-[70vh] overflow-y-auto py-2 scrollbar-thin">
-                      {loadingCategories ? (
-                        <div className="p-4 text-center text-xs font-semibold text-[#8B8080] animate-pulse uppercase tracking-wider font-body">Loading...</div>
-                      ) : Object.entries(categories).sort().map(([main, subs]) => (
-                        <div key={main} className="relative group/item" 
-                             onMouseEnter={(e) => { if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current); setHoveredCategory(main); const rect = e.currentTarget.getBoundingClientRect(); setSubmenuPosition(rect.top - e.currentTarget.closest('.overflow-y-auto').getBoundingClientRect().top); }}
-                             onMouseLeave={() => { hoverTimeoutRef.current = setTimeout(() => setHoveredCategory(null), 150); }}>
-                          <Link to={`/category-group/${main.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`} 
-                                className="flex justify-between items-center px-4 py-2.5 text-sm font-medium text-[#241A1D] hover:bg-[#F4E9ED] hover:text-[#5B1830] transition-all border-l-3 border-transparent hover:border-[#5B1830] font-body"
-                                onClick={() => setCatOpen(false)}>
-                            <span>{main}</span>
-                            {subs.length > 0 && <ChevronDownIcon className="w-4 h-4 -rotate-90 text-[#8B8080]" />}
-                          </Link>
-                          
-                          {/* Submenu */}
-                          {hoveredCategory === main && subs.length > 0 && (
-                            <div className="absolute left-full top-0 w-64 ml-[1px] bg-white shadow-xl border border-[#E8DED8] rounded-r-lg overflow-hidden animate-in fade-in slide-in-from-left-2 duration-200"
-                                 style={{ top: `${submenuPosition}px` }} onMouseEnter={() => { if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current); }}>
-                              <div className="bg-[#FAF7F3] px-4 py-2 border-b border-[#E8DED8] text-[10px] font-semibold text-[#8B8080] uppercase tracking-wider font-body">{main} Collection</div>
-                              {subs.sort().map((sub, i) => (
-                                <Link key={i} to={`/category-group/${sub.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`}
-                                      className="block px-4 py-2.5 text-sm font-medium text-[#746B6C] hover:bg-[#F4E9ED] hover:text-[#5B1830] font-body"
-                                      onClick={() => setCatOpen(false)}>{sub}</Link>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
+              <CategoryDropdown variant="browse" />
 
               {/* Main Links - Aligned right next to Browse All */}
               <div className="flex items-center space-x-1 h-full">
@@ -261,10 +191,10 @@ const Navbar = () => {
                       const isWholesale = page.label === 'Wholesale Dealership';
                       if (isWholesale) {
                         return isActive
-                          ? 'mx-1.5 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider transition-all bg-[#5B1830] text-white border border-[#5B1830] shadow-2xs font-body'
-                          : 'mx-1.5 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider transition-all bg-[#F4E9ED] text-[#5B1830] border border-[#B97855]/40 hover:bg-[#5B1830] hover:text-white shadow-2xs font-body';
+                          ? 'whitespace-nowrap mx-0.5 lg:mx-1.5 px-1.5 lg:px-3.5 py-1 rounded-full text-[11px] lg:text-xs font-bold uppercase tracking-normal lg:tracking-wider transition-all bg-[#5B1830] text-white border border-[#5B1830] shadow-2xs font-body'
+                          : 'whitespace-nowrap mx-0.5 lg:mx-1.5 px-1.5 lg:px-3.5 py-1 rounded-full text-[11px] lg:text-xs font-bold uppercase tracking-normal lg:tracking-wider transition-all bg-[#F4E9ED] text-[#5B1830] border border-[#B97855]/40 hover:bg-[#5B1830] hover:text-white shadow-2xs font-body';
                       }
-                      return `px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-all flex items-center h-full font-body ${isActive ? 'text-[#5B1830] border-b-2 border-[#5B1830]' : 'text-[#746B6C] hover:text-[#241A1D] hover:bg-black/5'}`;
+                      return `whitespace-nowrap px-1 lg:px-3 py-2 text-[11px] lg:text-xs font-semibold uppercase tracking-normal lg:tracking-wider transition-all flex items-center h-full font-body ${isActive ? 'text-[#5B1830] border-b-2 border-[#5B1830]' : 'text-[#746B6C] hover:text-[#241A1D] hover:bg-black/5'}`;
                     }}
                   >
                     {page.label}
@@ -274,8 +204,8 @@ const Navbar = () => {
             </div>
 
             {/* Right: Other Pages Dropdown */}
-            <div className="relative group flex items-center h-full">
-              <button className="flex items-center space-x-1 px-3 py-1.5 rounded text-xs font-semibold text-[#746B6C] hover:text-[#241A1D] uppercase tracking-wider hover:bg-black/5 transition-colors font-body">
+            <div className="relative group ml-2 flex items-center h-full">
+              <button className="flex items-center space-x-1 px-2 lg:px-3 py-1.5 rounded text-xs font-semibold text-[#746B6C] hover:text-[#241A1D] uppercase tracking-wider hover:bg-black/5 transition-colors font-body">
                 <span>More</span>
                 <ChevronDownIcon className="w-3 h-3 text-[#8B8080]" />
               </button>

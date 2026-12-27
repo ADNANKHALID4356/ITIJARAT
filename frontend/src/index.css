@@ -728,6 +728,15 @@
 @keyframes cart-panel-up { from { transform: translateY(100%); } }
 @keyframes cart-panel-in { from { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) { .cart-panel { animation: none; } }
+
+/* Shop-by-category: phone panel from the left (components/nav/CategoryMenu.jsx) */
+.menu-drawer { position: fixed; inset: 0 auto 0 0; width: min(88vw, 360px); max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; overflow: hidden; color: #241A1D; background: #fff; border: 0; animation: menu-drawer-in 220ms ease-out; }
+.menu-drawer::backdrop { background: rgb(36 26 29 / 0.5); }
+@keyframes menu-drawer-in { from { transform: translateX(-100%); } }
+/* Desktop category dropdown: a short fade, no layout work */
+.cat-dropdown:not([hidden]) { animation: mega-menu-in 140ms ease-out; }
+@keyframes mega-menu-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .menu-drawer, .cat-dropdown:not([hidden]) { animation: none; } }
 .qty-input { appearance: textfield; -moz-appearance: textfield; }
 .qty-input::-webkit-inner-spin-button, .qty-input::-webkit-outer-spin-button { appearance: none; margin: 0; }
 

@@ -9,8 +9,8 @@ import Rail from './Rail';
 
 const MIN_REVIEWS = 3; // one or two reviews look emptier than no section at all
 
-export const categoryUrl = (name = '') =>
-  `/category-group/${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`;
+// Re-exported for existing imports; the helper lives in utils/categoryUrl.js
+export { categoryUrl } from '../../utils/categoryUrl';
 
 /** A row of identical product cards. A short row ends in a "View all" tile that fills the gap. */
 export const ProductRow = ({ products = [], linkTo, title, ...rest }) => {
